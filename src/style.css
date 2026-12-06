@@ -8708,3 +8708,20 @@ a.hlb-ref:hover {
     transition-duration: .01ms !important;
   }
 }
+
+/* Self-hosted library: keep the original gallery, omit workbench and personal features. */
+html[data-library-only] .tabs > [data-tab="studio"],
+html[data-library-only] #personalMenu,
+html[data-library-only] #workspaceDock,
+html[data-library-only] #studio,
+html[data-library-only] #histSec,
+html[data-library-only] #cfgBox,
+html[data-library-only] #recipeBox,
+html[data-library-only] [data-a="fav"],
+html[data-library-only] [data-a="sel"],
+html[data-library-only] [data-a="try"],
+html[data-library-only] [data-x="fav"],
+html[data-library-only] [data-x="sel"],
+html[data-library-only] [data-x="try"],
+html[data-library-only] [data-skt="fav"],
+html[data-library-only] #sort option[value="fav"] { display: none !important; }

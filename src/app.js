@@ -2,6 +2,7 @@
 (() => {
   const C = window.PoseWearCatalog;
   if (!C) return;
+  const libraryOnly = document.documentElement.hasAttribute('data-library-only');
   const {
     $, $$, esc, readLS: LS, writeLS: SV, shuffle,
     TABS, TNAME, PFX, KT, TL, FDEF, FLAB, COLS, COL_SWATCH, ITEMK, SUGG, STUDIO_SLOT, studioSlot,
@@ -409,6 +410,7 @@
   }
 
   function useReference(it) {
+    if (libraryOnly) return;
     if (STUDIO_SLOT[it.type]) return window.WB?.pick(it);
     if (!st.sel.includes(it.k)) toggleSel(it.k);
     openTray();
@@ -670,6 +672,7 @@
   }
 
   function toggleFav(k, quiet) {
+    if (libraryOnly) return;
     const on = !st.fav.has(k);
     if (on) st.fav.add(k);
     else st.fav.delete(k);
@@ -705,6 +708,7 @@
   }
 
   function toggleSel(k) {
+    if (libraryOnly) return;
     const index = st.sel.indexOf(k);
     const added = index < 0;
     if (added) st.sel.push(k);
@@ -861,7 +865,7 @@
       button.textContent = tryLabel(item, open);
     }
   }
-  function openTray() { setTrayOpen(true); $('#tray').focus({ preventScroll: true }); }
+  function openTray() { if (libraryOnly) return; setTrayOpen(true); $('#tray').focus({ preventScroll: true }); }
   function closeTray(restore = true) { setTrayOpen(false); if (restore) $('#trayFab').focus({ preventScroll: true }); }
 
   $('#trayMin').onclick = () => closeTray();
@@ -1283,6 +1287,13 @@
   }
 
   async function setTab(t, openId, workbenchId) {
+    if (libraryOnly && !Object.hasOwn(PFX, t)) {
+      t = 'pose';
+      openId = undefined;
+      workbenchId = undefined;
+      history.replaceState(null, '', '#pose');
+    }
+    if (libraryOnly) workbenchId = undefined;
     const request = ++tabRequest;
     const changed = st.tab !== t;
     clearTimeout(qt);
@@ -2228,7 +2239,7 @@
 
   function route() {
     const [t, id, ref] = location.hash.slice(1).split('/');
-    if (t === 'workbench') return setTab(Object.hasOwn(PFX, id) ? id : 'pose', null, ref || '');
+    if (t === 'workbench') return setTab(Object.hasOwn(PFX, id) ? id : 'pose', null, libraryOnly ? undefined : ref || '');
     const tab = TABS.includes(t) ? t : 'pose';
     if (!id && tab === st.tab && st.list.length) return;
     if (tab !== st.tab || !st.list.length || !id) setTab(tab, id && decodeURIComponent(id));

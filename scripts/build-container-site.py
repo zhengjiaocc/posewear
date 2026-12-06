@@ -48,6 +48,10 @@ for page in dist.rglob('*.html'):
     text = text.replace('https://posewear.pages.dev',site).replace('__UPSTREAM_IMAGE__','https://posewear.pages.dev')
     text = text.replace('<b>衣姿</b><small>PoseWear</small>', '<b>灵感参考</b><small>自部署</small>')
     text = text.replace('© 衣姿 PoseWear', '灵感参考 · 非官方自部署 · 基于 PoseWear')
+    # Keep the original gallery layout. This deployment exposes only browsing and MCP.
+    text = text.replace('<html ', '<html data-library-only ', 1)
+    text = re.sub(r'<a\b[^>]*class="static-dock".*?</a>', '', text, flags=re.S)
+    text = re.sub(r'href="/#workbench/([^"/]+)/([^"/]+)"', r'href="/#\1/\2"', text)
     page.write_text(text,encoding='utf-8')
 manifest = json.loads((dist/'manifest.webmanifest').read_text(encoding='utf-8'))
 manifest.update(name='灵感参考 · 自部署',short_name='灵感参考')

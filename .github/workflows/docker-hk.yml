@@ -27,6 +27,8 @@ jobs:
         run: node tests/v16-proxy.mjs
       - name: Install MCP client for integration checks
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install browser for gallery verification
+        run: npx playwright install --with-deps chromium
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -48,6 +50,7 @@ jobs:
           done
           PUBLIC_ORIGIN=https://yizi.zhengjiao.cc node deploy/smoke.mjs
           MCP_URL=http://127.0.0.1:8080/mcp PUBLIC_ORIGIN=https://yizi.zhengjiao.cc node tests/mcp-http-check.mjs
+          U=http://127.0.0.1:8080/ node tests/library-only-check.cjs
       - name: Publish tested SHA and latest tags
         env:
           REGISTRY_USER: ${{ secrets.ALIYUN_REGISTRY_USER }}

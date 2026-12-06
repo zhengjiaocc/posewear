@@ -179,7 +179,9 @@
       });
     }
 
-    return list;
+    return document.documentElement.hasAttribute('data-library-only')
+      ? list.filter(item => !['act:shuffle','act:dock','act:cfg'].includes(item.id) && !item.id.startsWith('act:cv') && !UTILITY_TABS.some(tab => item.id === 'tab:' + tab.id))
+      : list;
   }
 
   function render() {

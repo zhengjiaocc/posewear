@@ -4,6 +4,8 @@
 
 访问：https://yizi.zhengjiao.cc/#pose （HTTPS 反代至服务器 18787 端口）
 
+当前界面保留上游图库的原始布局与样式，仅通过构建注入的 `data-library-only` 模式移除“工作台”“我的”、底部创作台，以及收藏/加入工作台按钮与命令。筛选、视角、灯箱、速写、语言、主题和 HTTP MCP 均保留；旧工作台和个人页 hash 回到图库。构建清除静态详情页的工作台入口。
+
 阿里云镜像：`crpi-8ziiuyfb132t82h4.cn-guangzhou.personal.cr.aliyuncs.com/zhengjiao-app/posewear`
 
 推送 main 后，GitHub Actions 构建 linux/amd64 镜像，运行代理协议测试、12 库目录和容器冒烟检查，然后发布提交 SHA / latest 标签，SSH 到 hk 部署对应 SHA。
