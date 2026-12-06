@@ -31,7 +31,7 @@ for source in (ROOT / 'src').iterdir():
     if source.suffix in {'.svg','.png','.webmanifest'}:
         shutil.copy2(source, dist / source.name)
 poses = catalogs['poses.json']
-site = os.environ.get('POSEWEAR_SITE', 'http://152.32.226.93:18787')
+site = os.environ.get('POSEWEAR_SITE', 'https://yizi.zhengjiao.cc')
 post.run({
     'dist_dir': str(dist), 'catalogs': catalogs, 'site':site,
     'hotlink_origins':sorted(origins),

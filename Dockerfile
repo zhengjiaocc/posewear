@@ -6,7 +6,7 @@ RUN node scripts/snapshot-catalogs.mjs
 FROM python:3.12-alpine AS site
 WORKDIR /app
 ENV PYTHONUTF8=1
-ARG SITE_URL=http://152.32.226.93:18787
+ARG SITE_URL=https://yizi.zhengjiao.cc
 ENV POSEWEAR_SITE=$SITE_URL
 COPY src ./src
 COPY functions ./functions

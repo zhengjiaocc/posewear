@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { catalogIndex,catalogNames,readCatalog } from '../scripts/catalog-source.mjs';
 const base = process.env.U || 'http://127.0.0.1:8080/';
+const publicOrigin = process.env.PUBLIC_ORIGIN || new URL(base).origin;
 const home = await fetch(base);
 assert.equal(home.status,200);
 const policy=home.headers.get('content-security-policy');
@@ -17,8 +18,13 @@ for(const name of catalogNames){
 }
 assert.equal((await fetch(new URL('/api/proxy',base),{method:'OPTIONS'})).status,204);
 assert.equal((await fetch(new URL('/api/proxy',base))).status,403);
+const sameOrigin = await fetch(new URL('/api/proxy',base),{headers:{origin:publicOrigin}});
+assert.equal(sameOrigin.status,400,'Same-origin browser request must pass origin validation');
+assert.match(await sameOrigin.text(),/x-target-url/);
+const crossOrigin = await fetch(new URL('/api/proxy',base),{headers:{origin:'https://untrusted.example'}});
+assert.equal(crossOrigin.status,403);
 for(const target of ['http://127.0.0.1/v1/images/generations','http://172.17.0.1/v1/images/generations']){
-  const response=await fetch(new URL('/api/proxy',base),{headers:{origin:new URL(base).origin,'x-target-url':target,'x-proxy-custom':'1'}});
+  const response=await fetch(new URL('/api/proxy',base),{headers:{origin:publicOrigin,'x-target-url':target,'x-proxy-custom':'1'}});
   assert.ok([403,502].includes(response.status),'Private network target denied');
 }
 assert.equal((await fetch(new URL('/missing-page',base))).status,404);

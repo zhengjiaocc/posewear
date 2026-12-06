@@ -33,6 +33,7 @@ try:
         '--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=32m','--cap-drop','ALL',
         '--security-opt','no-new-privileges','--memory','384m','--cpus','1',
         '--log-opt','max-size=10m','--log-opt','max-file=3',
+        '-e','PUBLIC_ORIGIN=https://yizi.zhengjiao.cc',
         '-p','18787:8080',image)
     revision = image.rsplit(':',1)[1]
     for attempt in range(30):
