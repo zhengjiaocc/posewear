@@ -22,7 +22,7 @@ try {
     assert.equal(rotate.status,200);const newToken=(await rotate.json()).token;
     assert.equal((await request('/mcp',{method:'POST',headers:{authorization:'Bearer '+process.env.MCP_TOKEN}})).status,401);
     const next=new Client({name:'rotated-token-check',version:'1'});
-    try{await next.connect(new StreamableHTTPClientTransport(new URL('/mcp',base),{requestInit:{headers:{authorization:'Bearer '+newToken}}}));assert.equal((await next.listTools()).tools.length,5);}finally{await next.close();}
+    try{await next.connect(new StreamableHTTPClientTransport(new URL('/mcp',base),{requestInit:{headers:{authorization:'Bearer '+newToken}}}));assert.equal((await next.listTools()).tools.length,7);}finally{await next.close();}
     const change=await admin('password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({oldPassword:process.env.ADMIN_PASSWORD,password:process.env.ADMIN_PASSWORD+'-changed'})});
     assert.equal(change.status,200);assert.equal((await admin('me')).status,401);
     const wrongLogin=await request('/api/admin/login',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({username:'admin',password:process.env.ADMIN_PASSWORD})});assert.equal(wrongLogin.status,401);

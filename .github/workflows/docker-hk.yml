@@ -31,6 +31,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify MCP image content and preview limits
         run: node tests/image-preview-check.mjs
+      - name: Verify catalog discovery, filtering and candidate contact sheets
+        run: node tests/catalog-workflow-check.mjs
       - uses: docker/build-push-action@v6
         with:
           context: .

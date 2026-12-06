@@ -15,7 +15,7 @@ const client=new Client({name:'image-result-test',version:'1'});
 const [left,right]=InMemoryTransport.createLinkedPair();
 try {
   await server.connect(right);await client.connect(left);
-  assert.equal((await client.listTools()).tools.length,5);
+  assert.equal((await client.listTools()).tools.length,7);
   const search=await client.callTool({name:'posewear_search_references',arguments:{collection:'portrait',query:'Test'}});
   assert.ok(search.content.every(x=>x.type==='text'));
   const result=await client.callTool({name:'posewear_view_image',arguments:{collection:'portrait',id:'test-person',angle:1}});
