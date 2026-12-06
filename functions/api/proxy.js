@@ -16,6 +16,7 @@ async function cacheCount(ip,kind,ctx){try{const c=caches.default,m=Math.floor(D
 async function over(ip,kind,ctx){const mem=limited(ip,kind);const n=await cacheCount(ip,kind,ctx);return mem||n>(kind==='img'?MAX_IMG:MAX_API)}
 function sameSite(req){const self=new URL(req.url).origin;for(const h of['origin','referer']){const v=req.headers.get(h);if(v){try{return new URL(v).origin===self}catch(e){return false}}}return false}
 export async function onRequest(ctx){const {request}=ctx;
+  const forward=ctx.fetch||fetch;
   if(request.method==='OPTIONS')return new Response(null,{status:204});
   if(!['GET','POST'].includes(request.method))return j(405,'只支持 GET / POST');
   if(!sameSite(request))return j(403,'只接受本站页面发起的请求');
@@ -28,7 +29,7 @@ export async function onRequest(ctx){const {request}=ctx;
   if(img){if(request.method!=='GET')return j(405,'图片下载只支持 GET');
     if(t.port||!IMG_HOSTS.some(r=>r.test(t.hostname)))return j(403,'该图片地址不在允许范围内');
     if(await over(ip,'img',ctx))return j(429,'请求过于频繁，请稍后再试');
-    const r=await fetch(t.toString(),{redirect:'manual'}).catch(()=>null);const ct=r&&r.headers.get('content-type')||'';
+    const r=await forward(t.toString(),{redirect:'manual'}).catch(()=>null);const ct=r&&r.headers.get('content-type')||'';
     if(!r||!r.ok||!/^image\//.test(ct))return j(502,'结果图片下载失败');return new Response(r.body,{headers:{'content-type':ct,'cache-control':'no-store','x-content-type-options':'nosniff'}})}
   const official=OFFICIAL.some(r=>r.test(t.hostname)),custom=request.headers.get('x-proxy-custom')==='1';
   if(!official&&!custom)return j(403,'该地址不是官方接口；自定义中转需在设置中选择「自定义」');
@@ -37,7 +38,7 @@ export async function onRequest(ctx){const {request}=ctx;
   if(custom&&/^(localhost|127\.|10\.|192\.168\.|169\.254\.|\[)/.test(t.hostname))return j(403,'不能转发到内网地址');
   if(await over(ip,'api',ctx))return j(429,'请求过于频繁，请稍后再试');
   const h=new Headers();for(const name of FORWARD)if(request.headers.has(name))h.set(name,request.headers.get(name));
-  try{const r=await fetch(t.toString(),{method:request.method,headers:h,...(request.method==='POST'?{body:request.body,duplex:'half'}:{}),redirect:'manual'});
+  try{const r=await forward(t.toString(),{method:request.method,headers:h,...(request.method==='POST'?{body:request.body,duplex:'half'}:{}),redirect:'manual'});
     const oh=new Headers();['content-type'].forEach(k=>r.headers.get(k)&&oh.set(k,r.headers.get(k)));oh.set('cache-control','no-store');
     return new Response(r.body,{status:r.status,headers:oh})}
   catch(e){return j(502,'代理无法连接目标服务')}

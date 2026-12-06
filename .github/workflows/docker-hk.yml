@@ -1,0 +1,85 @@
+name: Build, publish and deploy to Hong Kong
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'docs/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: posewear-hk
+  cancel-in-progress: false
+env:
+  REGISTRY: crpi-8ziiuyfb132t82h4.cn-guangzhou.personal.cr.aliyuncs.com
+  IMAGE: crpi-8ziiuyfb132t82h4.cn-guangzhou.personal.cr.aliyuncs.com/zhengjiao-app/posewear
+jobs:
+  publish:
+    if: github.repository == 'zhengjiaocc/posewear'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: docker/setup-buildx-action@v3
+      - name: Test proxy protocol
+        run: node tests/v16-proxy.mjs
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          platforms: linux/amd64
+          tags: posewear:test
+          build-args: BUILD_HASH=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Check the actual image
+        run: |
+          set -euo pipefail
+          trap 'docker rm -f posewear-check >/dev/null 2>&1 || true' EXIT
+          docker run -d --name posewear-check -p 127.0.0.1:8080:8080 posewear:test
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null; then break; fi
+            sleep 1
+          done
+          node deploy/smoke.mjs
+      - name: Publish tested SHA and latest tags
+        env:
+          REGISTRY_USER: ${{ secrets.ALIYUN_REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.ALIYUN_REGISTRY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          trap 'docker logout "$REGISTRY" >/dev/null 2>&1 || true' EXIT
+          printf '%s' "$REGISTRY_PASSWORD" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
+          docker tag posewear:test "$IMAGE:$GITHUB_SHA"
+          docker tag posewear:test "$IMAGE:latest"
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy immutable image and verify
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          REGISTRY_USER: ${{ secrets.ALIYUN_REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.ALIYUN_REGISTRY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/posewear
+          chmod 600 ~/.ssh/posewear
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/posewear' EXIT
+          options=(-i ~/.ssh/posewear -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
+          scp "${options[@]}" -P 33940 deploy/deploy.py ubuntu@152.32.226.93:/home/ubuntu/posewear-deploy.py
+          printf '%s' "$REGISTRY_PASSWORD" | ssh "${options[@]}" -p 33940 ubuntu@152.32.226.93 \
+            "sudo -n docker login '$REGISTRY' -u '$REGISTRY_USER' --password-stdin >/dev/null"
+          ssh "${options[@]}" -p 33940 ubuntu@152.32.226.93 \
+            "sudo -n python3 /home/ubuntu/posewear-deploy.py '$IMAGE:$GITHUB_SHA'"
+          curl --retry 4 --retry-delay 3 --fail http://152.32.226.93:18787/health

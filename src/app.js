@@ -107,7 +107,7 @@
   const ath = url => (url.startsWith('http') ? url : AH + url);
   const thumb = it => ath(it.angles ? it.angles[it.ai].t : it.t);
   const big = it => (it.angles ? it.angles[it.ai].i : (innerWidth * (devicePixelRatio || 1) > 1500 ? it.i : it.m));
-  const orig = it => (it.ext ? '' : ((AH || '/') + (it.angles ? it.angles[it.ai].o : it.o)));
+  const orig = it => (it.ext ? '' : ath(it.angles ? it.angles[it.ai].o : it.o));
 
   function prompt(it, lang) {
     const angle = it.angles?.[it.ai];
