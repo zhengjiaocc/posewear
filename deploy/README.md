@@ -16,6 +16,8 @@ GitHub Secrets：`ALIYUN_REGISTRY_USER`、`ALIYUN_REGISTRY_PASSWORD`、`DEPLOY_S
 
 Node 运行层适配上游 Pages 生图代理，同源检查与限流保留；在连接时验证并固定 DNS 结果，阻止内网目标。不会把香港服务器本机引擎开放到公网。用户需自行填写生图服务商密钥。
 
+远程 MCP：`https://yizi.zhengjiao.cc/mcp`，Streamable HTTP、公开只读、无需 Token，复用现有反代。提供列库、检索、取图与组合提示词 4 个工具。服务读取镜像内指纹目录并共享缓存，HTTP 请求无会话，不依赖上游目录或本站公网回环。保留本地 stdio 接入。CI 在真实容器上用 SDK 客户端验证完整工具链。
+
 Docker 构建参数 `SITE_URL` 默认使用 HTTPS 域名，部署时显式设置 `PUBLIC_ORIGIN=https://yizi.zhengjiao.cc`，让代理同源验证使用外部域名。更换域名需同时修改两处。运行层不会信任客户端提供的转发协议头。
 
 已配置 HTTPS 反代，GitHub 最后的公网检查访问域名健康接口，无需直接对公网开放 TCP 18787。

@@ -19,12 +19,17 @@ RUN python scripts/build-container-site.py && python tests/check_csp.py dist
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 ARG BUILD_HASH=unknown
 ENV BUILD_HASH=$BUILD_HASH
 LABEL org.opencontainers.image.source="https://github.com/zhengjiaocc/posewear"
 COPY --from=site --chown=node:node /app/dist ./dist
 COPY --chown=node:node functions ./functions
 COPY --chown=node:node deploy/server.mjs deploy/public-fetch.mjs ./deploy/
+COPY --chown=node:node mcp ./mcp
+COPY --chown=node:node scripts/catalog-source.mjs ./scripts/
+COPY --chown=node:node src/references.js ./src/
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 CMD node -e "fetch('http://127.0.0.1:8080/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"

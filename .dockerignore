@@ -16,3 +16,7 @@
 !post.py
 !seo.py
 !LICENSE
+!package.json
+!package-lock.json
+!mcp/
+!mcp/**

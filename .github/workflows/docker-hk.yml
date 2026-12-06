@@ -25,6 +25,8 @@ jobs:
       - uses: docker/setup-buildx-action@v3
       - name: Test proxy protocol
         run: node tests/v16-proxy.mjs
+      - name: Install MCP client for integration checks
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -45,6 +47,7 @@ jobs:
             sleep 1
           done
           PUBLIC_ORIGIN=https://yizi.zhengjiao.cc node deploy/smoke.mjs
+          MCP_URL=http://127.0.0.1:8080/mcp PUBLIC_ORIGIN=https://yizi.zhengjiao.cc node tests/mcp-http-check.mjs
       - name: Publish tested SHA and latest tags
         env:
           REGISTRY_USER: ${{ secrets.ALIYUN_REGISTRY_USER }}

@@ -4,6 +4,28 @@ Agent 可以从图库中选人物、姿势、服装与环境，取得指定视�
 
 ## 接入
 
+### 远程 HTTP（已部署）
+
+地址：**https://yizi.zhengjiao.cc/mcp**
+
+传输类型选 **Streamable HTTP**。这是公开只读图库接口，无需 Token，不提供用户的 API 密钥、照片、收藏或生成记录。
+
+支持 URL 配置的 MCP 客户端可使用：
+
+```json
+{
+  "mcpServers": {
+    "posewear": {
+      "url": "https://yizi.zhengjiao.cc/mcp"
+    }
+  }
+}
+```
+
+HTTP 服务与网页共用容器及端口，不需要额外反代规则。每次请求独立处理，使用标准 MCP 初始化与 JSON 响应，无需保持会话或长连接。GET 返回 405 是正常行为，应由 MCP 客户端发送 POST。读取的是镜像内已校验的素材目录；图片仍保持原站链接。
+
+### 本地 stdio（保留）
+
 在仓库根目录执行：
 
 ```sh

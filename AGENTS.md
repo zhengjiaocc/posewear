@@ -38,7 +38,7 @@
 | `scripts/prep-modules.py` | 新模块（表情/发型等）素材预处理 |
 | `scripts/sync-r2.py` | 把图片目录同步到 R2（断点续传，见下） |
 | `scripts/catalog-source.mjs` | 本地预览与 MCP 共用的公开目录发现、指纹校验与读取 |
-| `mcp/server.mjs` · `.agents/skills/posewear/` | 只读 stdio MCP 与项目选图 Skill。[接入与工具](mcp/README.md) |
+| `mcp/server.mjs` · `mcp/http.mjs` · `.agents/skills/posewear/` | 只读 MCP：本地 stdio 与远程 Streamable HTTP `/mcp`，共享 tools 和目录缓存。[接入与工具](mcp/README.md) |
 | `scripts/local-engine.mjs` | 本地预览的 ComfyUI / stable-diffusion.cpp 适配。[引擎设置与工作流](docs/local-engines.md) |
 | `tests/` | 浏览器、协议与构建回归（见「测试」） |
 

@@ -4,9 +4,11 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { onRequest } from '../functions/api/proxy.js';
 import { publicFetch } from './public-fetch.mjs';
+import { createMcpHandler } from '../mcp/http.mjs';
 
 const root = path.resolve(process.env.STATIC_ROOT || 'dist');
 const port = Number(process.env.PORT || 8080);
+const mcp = createMcpHandler({directory:root,publicOrigin:process.env.PUBLIC_ORIGIN});
 const headersFile = await fs.readFile(path.join(root,'_headers'),'utf8');
 const security = {};
 for(const line of headersFile.split(/\r?\n/)) {
@@ -29,6 +31,7 @@ const server = http.createServer(async(req,res)=>{
   try {
     const origin = process.env.PUBLIC_ORIGIN || 'http://'+req.headers.host;
     const url = new URL(req.url,origin);
+    if(url.pathname==='/mcp' || url.pathname==='/mcp/') return await mcp(req,res);
     if(url.pathname==='/health') return res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({status:'ok',revision:process.env.BUILD_HASH||'development'}));
     if(url.pathname==='/api/proxy') {
       const headers = new Headers();
