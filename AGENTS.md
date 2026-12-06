@@ -8,6 +8,8 @@
 
 当前为单管理员私人部署：不开放注册。网页 Cookie 登录，HTTP MCP 必须统一 Bearer Token，任何公共素材也不匿名开放。SQLite 和重编码的 WebP 图片位于 DATA_DIR，部署挂载 /opt/posewear/data:/data，镜像仍只读。初次 ADMIN_PASSWORD/MCP_TOKEN 只用于初始化，之后以数据库为准；Token 只存哈希，管理页确认密码后可重置。MCP 返回私人图片 15 分钟签名链接，Token 重置会使旧链接失效。不要公开初始凭据或删除数据目录。上线前检查匿名拒绝、会话/Token、上传/编辑/删除、签名与重启持久化。
 
+管理员HTTP MCP默认包含18+目录，只有POSEWEAR_ALLOW_ADULT=0才关闭；网页新偏好默认开启18+，已保存的关闭偏好保留。编号查询不要求系列，但系列+编号才可消除系列内重复，完整唯一ID直接定位。P008默认返回四个系列，不可擅自选第一条。
+
 HTTP MCP 只暴露5个工具：get_catalog（4大类/12库）、get_library（库内真实筛选值）、list_materials（必须选库、精确展示编号或属性筛选）、get_material（库+唯一ID的详情与所有views）、view_images（单图/最多6项拼图）。禁止增加跨库默认或旧工具别名，禁止数组角度索引。实现规则位于 mcp/library-model.mjs；展示编号可重复，完整身份是library+material_id。角度与颜色等variant分开，view_id来自实际数据，缺图不伪造。描述和schema必须有清晰参数来源与调用示例。无结果不放宽；无效字段和值给修正；cursor绑定查询条件及数据。
 
 这不是必须逐项完成的五步仪式。有明确库和编号时直接 list_materials，不先遍历目录/标签。number小写可查；keyword中的真实编号+库名+查询用语会规范化，明确系列可提取，报告query_adjustments；不移除其他真实描述约束、不跨库。编号歧义提供suggested_call直接看候选拼图；误传展示编号到get_material提供结构化retry。真实P008用例须持续回归。

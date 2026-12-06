@@ -60,7 +60,7 @@
     ang: LS('ang') || {},
     list: [],
     n: 0,
-    adult: LS('adult') === true,
+    adult: libraryOnly ? LS('adult') !== false : LS('adult') === true,
   };
 
   const ok = it => it && (st.adult || !it.a);

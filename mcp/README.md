@@ -30,7 +30,7 @@
 
 - 一条素材是一套动作或一个参考对象，下面有若干张图片。
 - **library + material_id 唯一定位**。不同库可能有相同 material_id。
-- **number 是展示编号，允许重复**。姿势 P002 在四个系列中重复，受当前成人可见设置影响，默认可见其中两条。`list_materials({"library":"pose","number":"P002"})` 会报告 number_ambiguous 并列出候选，不能取第一条作为唯一答案。已知系列时加 filters.series。
+- **number 是展示编号，允许重复**。管理员 HTTP MCP 默认开启18+，姿势 P002/P008 都会返回四个系列的候选。系列不是查询必填项；`list_materials({"library":"pose","number":"P008"})` 会报告 number_ambiguous。精确定位时增加 `filters:{"series":["全身·性感"]}`，或者使用完整唯一 material_id。不能取第一条作为唯一答案。可用服务器环境变量 `POSEWEAR_ALLOW_ADULT=0` 显式关闭。
 - view_id 使用每条结果的 views，不使用数组索引。常见角度 front/high/low/side/oblique/back/eye；不同库原数组顺序不同，缺图不伪造。
 - 发型“棕发/黑发”等属于 variant，使用返回的 variant ID，不冒充角度。无多图的素材只有 default 图片。
 - 未指定 view_id 时优先正面，否则使用首张，并明确报告实际 view_id 和 used_default_view。
