@@ -35,6 +35,16 @@
   const ITEMS = {};
   const DATA = {};
   const LOAD = {};
+  const ORIGINALS = {};
+  let privatePromise;
+  function privateRecords() {
+    if(!libraryOnly)return Promise.resolve([]);
+    privatePromise ??= fetch('/api/admin/materials').then(async res=>{
+      if(res.status===401){location.href='/login';throw Error('请先登录');}
+      if(!res.ok)throw Error('私人素材读取失败');return (await res.json()).items;
+    }).catch(error=>{privatePromise=undefined;throw error;});
+    return privatePromise;
+  }
 
   const st = {
     tab: 'pose',
@@ -62,8 +72,9 @@
         if (!res.ok) throw Error(res.status);
         return res.json();
       })
-      .then(raw => {
-        const list = Array.isArray(raw) ? raw : (raw.items || []);
+      .then(async raw => {
+        ORIGINALS[type] = Array.isArray(raw) ? raw : (raw.items || []);
+        const list = [...ORIGINALS[type], ...(await privateRecords()).filter(it=>it.collection===type)];
         if (type === 'depth') DATA.depthMeta = raw.pack || null;
         list.forEach((it, index) => {
           it.type = type;
@@ -217,7 +228,7 @@
         : st.tab === 'recent'
           ? st.rec.map(k => ITEMS[k])
           : DATA[st.tab] || [];
-    return list.filter(ok);
+    return list.filter(it=>ok(it)&&(!st.privateOnly||it.private));
   }
 
   function val(it, key) {
@@ -2011,7 +2022,7 @@
       ? `<div class="jp">日文原名：${esc(it.ja)}</div><div class="jp">${esc(it.lineJa)} · ${esc(it.catJa)} · ${esc(it.angles[it.ai].ja)}</div>`
       : (isPose ? `<div class="jp">日文原名：${esc(it.ja)}</div>` : '');
 
-    const sourceCredit = isDepth
+    const sourceCredit = it.private ? '<p class="creditln">管理员上传 · 私人素材</p>' : isDepth
       ? `<p class="creditln">${esc(it.unofficial || '非官方汉化')} · ${esc(it.credit || '')} <a href="${esc(it.site)}" target="_blank" rel="noopener">在原站查看</a></p>`
       : it.type === 'portrait'
         ? '<p class="creditln">CC0 1.0，AI 生成的虚构人物，请勿用于冒充真人</p>'
@@ -2044,7 +2055,9 @@
       `<div class="acts"><button data-x="fav">${isFav ? '♥ 已收藏' : '♡ 收藏'}</button><button data-x="sel" class="${isSel ? '' : 'pri'}">${isSel ? '✓ 已在组合中' : '＋ 加入组合'}</button>${isDepth ? '' : `<button data-x="try">${tryLabel(it)}</button>`}<button data-x="share">分享链接</button>${downloadActs}</div>` +
       `<div id="lbSim"></div>` +
       `<p class="mu lb-keys"><kbd>←</kbd><kbd>→</kbd>切换　${hasAng ? '<kbd>↑</kbd><kbd>↓</kbd>角度　' : ''}<kbd>Z</kbd>缩放　<kbd>H</kbd>镜像　<kbd>G</kbd>参考线　${isPose || isDepth ? '<kbd>V</kbd>对比　' : '<kbd>B</kbd>明度　'}<kbd>U</kbd>剪影　<kbd>F</kbd>收藏　<kbd>A</kbd>组合　<kbd>C</kbd>复制　<kbd>S</kbd>分享</p>` +
-      sourceCredit;
+      sourceCredit + (it.private ? `<div class="private-actions"><button type="button" data-private-edit="${esc(it.id)}">编辑素材</button><button type="button" data-private-delete="${esc(it.id)}">删除素材</button></div>` : '');
+    $('#lbSide [data-private-edit]')?.addEventListener('click',()=>window.ADMIN?.edit(it.id));
+    $('#lbSide [data-private-delete]')?.addEventListener('click',()=>window.ADMIN?.remove(it.id));
 
     if (isPose || isDepth) drawPosePair(it, $('#lbPair'));
     else lbDrawPalette(it);
@@ -2346,6 +2359,14 @@
   }
 
   window.APP = {
+    refreshPrivate: async () => {
+      privatePromise=undefined;
+      for(const type of Object.keys(LOAD))delete LOAD[type];
+      for(const key of Object.keys(ITEMS))if(ITEMS[key].private)delete ITEMS[key];
+      const previous=st.tab;
+      for(const type of Object.keys(ORIGINALS))await load(type);
+      if(DATA[previous]){drawFilters();apply();}
+    },
     ok,
     counterpartType,
     poseCounterpart,

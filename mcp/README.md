@@ -8,7 +8,7 @@ Agent 可以从图库中选人物、姿势、服装与环境，取得指定视�
 
 地址：**https://yizi.zhengjiao.cc/mcp**
 
-传输类型选 **Streamable HTTP**。这是公开只读图库接口，无需 Token，不提供用户的 API 密钥、照片、收藏或生成记录。
+传输类型选 **Streamable HTTP**。所有调用均要求管理员 Token，不提供匿名访问或注册。网页以管理员密码登录，在“管理”中确认密码后重置 Token；新 Token 仅显示一次，旧 Token 立即失效。
 
 支持 URL 配置的 MCP 客户端可使用：
 
@@ -16,13 +16,14 @@ Agent 可以从图库中选人物、姿势、服装与环境，取得指定视�
 {
   "mcpServers": {
     "posewear": {
-      "url": "https://yizi.zhengjiao.cc/mcp"
+      "url": "https://yizi.zhengjiao.cc/mcp",
+      "headers": {"Authorization": "Bearer 你的管理员Token"}
     }
   }
 }
 ```
 
-HTTP 服务与网页共用容器及端口，不需要额外反代规则。每次请求独立处理，使用标准 MCP 初始化与 JSON 响应，无需保持会话或长连接。GET 返回 405 是正常行为，应由 MCP 客户端发送 POST。读取的是镜像内已校验的素材目录；图片仍保持原站链接。
+HTTP 服务与网页共用容器及端口，每次请求独立校验 Token。未授权请求返回 401；认证后的 GET 返回 405 是正常行为，应由 MCP 客户端发送 POST。读取镜像内目录及管理员自建素材。私人图片链接有效期 15 分钟，允许模型临时读取，Token 重置后旧链接失效。上游素材图片仍使用原站链接。上传通过网页登录操作，MCP 保持只读。
 
 ### 本地 stdio（保留）
 

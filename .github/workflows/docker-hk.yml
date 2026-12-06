@@ -40,17 +40,27 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Check the actual image
+        env:
+          ADMIN_PASSWORD: ci-admin-password-3928405197
+          MCP_TOKEN: ci-token-not-for-production-41359280482635019
         run: |
           set -euo pipefail
           trap 'docker rm -f posewear-check >/dev/null 2>&1 || true' EXIT
-          docker run -d --name posewear-check -e PUBLIC_ORIGIN=https://yizi.zhengjiao.cc -p 127.0.0.1:8080:8080 posewear:test
+          docker volume create posewear-check-data
+          docker run --rm -u root -v posewear-check-data:/data --entrypoint sh posewear:test -c 'chown 1000:1000 /data'
+          docker run -d --name posewear-check -e ADMIN_PASSWORD -e MCP_TOKEN -e DATA_DIR=/data -v posewear-check-data:/data -e PUBLIC_ORIGIN=http://127.0.0.1:8080 -p 127.0.0.1:8080:8080 posewear:test
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:8080/health >/dev/null; then break; fi
             sleep 1
           done
-          PUBLIC_ORIGIN=https://yizi.zhengjiao.cc node deploy/smoke.mjs
-          MCP_URL=http://127.0.0.1:8080/mcp PUBLIC_ORIGIN=https://yizi.zhengjiao.cc node tests/mcp-http-check.mjs
+          PUBLIC_ORIGIN=http://127.0.0.1:8080 node deploy/smoke.mjs
+          MCP_URL=http://127.0.0.1:8080/mcp PUBLIC_ORIGIN=http://127.0.0.1:8080 node tests/mcp-http-check.mjs
           U=http://127.0.0.1:8080/ node tests/library-only-check.cjs
+          U=http://127.0.0.1:8080/ node tests/admin-ui-check.cjs
+          U=http://127.0.0.1:8080/ node tests/private-library-check.mjs
+          docker restart posewear-check
+          sleep 3
+          U=http://127.0.0.1:8080/ node tests/private-library-check.mjs --verify-persistence
       - name: Publish tested SHA and latest tags
         env:
           REGISTRY_USER: ${{ secrets.ALIYUN_REGISTRY_USER }}

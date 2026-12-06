@@ -4,7 +4,7 @@ import { collections } from '../scripts/catalog-source.mjs';
 import { createCatalogStore } from './catalog-store.mjs';
 import { reference, formatBrief } from '../src/references.js';
 
-export function createReferenceServer({store=createCatalogStore(),showAdult=process.env.POSEWEAR_ALLOW_ADULT === '1'}={}) {
+export function createReferenceServer({store=createCatalogStore(),showAdult=process.env.POSEWEAR_ALLOW_ADULT === '1',imageURL=url=>url}={}) {
 const server = new McpServer({ name:'posewear', version:'1.0.0' }, {
   instructions:'Find references by collection and ID. Use get_reference for available angles. The URL in a reference is a directly usable image.',
 });
@@ -40,6 +40,7 @@ async function resolvePick({collection:type,id,angle},lang) {
   const view = item.angles?.[angle];
   const {site,assetHost} = await index();
   const ref = reference({...item,type},angle,site,lang,assetHost);
+  ref.url=imageURL(ref.url);
   const prompt = [item[lang], view && (lang === 'en' ? item.lineEn : item.line), view?.[lang]]
     .filter(Boolean).join(lang === 'en' ? ', ' : '，');
   return {item,angle,prompt,ref,page:new URL('#'+type+'/'+encodeURIComponent(id),site).href};

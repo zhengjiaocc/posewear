@@ -5,10 +5,15 @@ import { Readable } from 'node:stream';
 import { onRequest } from '../functions/api/proxy.js';
 import { publicFetch } from './public-fetch.mjs';
 import { createMcpHandler } from '../mcp/http.mjs';
+import { createPrivateStore } from './private-store.mjs';
+import { createAdminApi } from './admin-api.mjs';
 
 const root = path.resolve(process.env.STATIC_ROOT || 'dist');
 const port = Number(process.env.PORT || 8080);
-const mcp = createMcpHandler({directory:root,publicOrigin:process.env.PUBLIC_ORIGIN});
+const publicOrigin=process.env.PUBLIC_ORIGIN||`http://localhost:${port}`;
+const privateStore=await createPrivateStore(path.resolve(process.env.DATA_DIR||'private-data'),publicOrigin);
+const admin=createAdminApi(privateStore,publicOrigin);
+const mcp = createMcpHandler({directory:root,publicOrigin,privateStore});
 const headersFile = await fs.readFile(path.join(root,'_headers'),'utf8');
 const security = {};
 for(const line of headersFile.split(/\r?\n/)) {
@@ -29,10 +34,21 @@ function stream(res,body) {
 }
 const server = http.createServer(async(req,res)=>{
   try {
-    const origin = process.env.PUBLIC_ORIGIN || 'http://'+req.headers.host;
+    const origin = publicOrigin;
     const url = new URL(req.url,origin);
     if(url.pathname==='/mcp' || url.pathname==='/mcp/') return await mcp(req,res);
     if(url.pathname==='/health') return res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({status:'ok',revision:process.env.BUILD_HASH||'development'}));
+    if(await admin(req,res,url))return;
+    if(url.pathname.startsWith('/media/')) {
+      if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end();
+      if(!privateStore.session(req)&&!privateStore.token(req)&&!privateStore.validLink(url))return res.writeHead(401,{'cache-control':'no-store'}).end();
+      try {const image=await privateStore.media(url);res.writeHead(200,{'content-type':'image/webp','cache-control':'private, no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'});res.end(req.method==='HEAD'?undefined:image);}catch(error){res.writeHead(error.status||404).end();}return;
+    }
+    const publicFile=['/login','/login.html','/admin.js','/admin.css','/favicon.svg','/sw.js'].includes(url.pathname);
+    if(!publicFile&&!privateStore.session(req)&&!privateStore.token(req)) {
+      if(req.method==='GET'&&(url.pathname==='/'||url.pathname.endsWith('.html')||url.pathname.endsWith('/')))return res.writeHead(302,{'location':'/login','cache-control':'no-store'}).end();
+      return res.writeHead(401,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({error:'请先登录'}));
+    }
     if(url.pathname==='/api/proxy') {
       const headers = new Headers();
       for(const [key,value] of Object.entries(req.headers)) if(value!==undefined) headers.set(key,Array.isArray(value)?value.join(', '):value);
@@ -45,7 +61,7 @@ const server = http.createServer(async(req,res)=>{
       return stream(res,response.body);
     }
     if(!['GET','HEAD'].includes(req.method)) return res.writeHead(405).end();
-    const pathname = decodeURIComponent(url.pathname);
+    const pathname = decodeURIComponent(url.pathname==='/login'?'/login.html':url.pathname);
     if(pathname.includes('\0') || pathname.split('/').some(p=>p.startsWith('.')) || pathname.includes('\\')) return res.writeHead(404).end();
     let target = path.resolve(root,'.'+pathname);
     if(!target.startsWith(root+path.sep) && target!==root) return res.writeHead(404).end();
@@ -57,7 +73,7 @@ const server = http.createServer(async(req,res)=>{
     }
     if(pathname==='/_headers') return res.writeHead(404).end();
     const type = status===404?mime['.html']:(mime[path.extname(target)]||'application/octet-stream');
-    const cache = pathname.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache';
+    const cache = 'private, no-store';
     res.writeHead(status,{...security,'content-type':type,'cache-control':cache});
     res.end(req.method==='HEAD'?undefined:content);
   } catch {

@@ -6,6 +6,8 @@
 
 用户要求保留原始图库样式，只移除工作台、我的及创作台入口。构建时注入 data-library-only，原图库布局、卡片、筛选、语言、主题、速写、视角和 HTTP MCP 保留。禁止重新设计页面风格。
 
+当前为单管理员私人部署：不开放注册。网页 Cookie 登录，HTTP MCP 必须统一 Bearer Token，任何公共素材也不匿名开放。SQLite 和重编码的 WebP 图片位于 DATA_DIR，部署挂载 /opt/posewear/data:/data，镜像仍只读。初次 ADMIN_PASSWORD/MCP_TOKEN 只用于初始化，之后以数据库为准；Token 只存哈希，管理页确认密码后可重置。MCP 返回私人图片 15 分钟签名链接，Token 重置会使旧链接失效。不要公开初始凭据或删除数据目录。上线前检查匿名拒绝、会话/Token、上传/编辑/删除、签名与重启持久化。
+
 ## 项目速览
 
 - 纯静态站：Python 构建 + 原生 JS（无框架、无打包器），部署在 Cloudflare Pages。

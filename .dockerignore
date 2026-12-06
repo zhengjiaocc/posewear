@@ -13,6 +13,8 @@
 !deploy/
 !deploy/server.mjs
 !deploy/public-fetch.mjs
+!deploy/private-store.mjs
+!deploy/admin-api.mjs
 !post.py
 !seo.py
 !LICENSE

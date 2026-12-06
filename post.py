@@ -29,6 +29,8 @@ CLIENT_FILES = [
     'canvas.js',
     'studio.js',
     'history.js',
+    'admin.js',
+    'admin.css',
 ]
 
 CATALOG_FILES = (

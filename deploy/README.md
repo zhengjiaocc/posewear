@@ -12,13 +12,17 @@
 
 GitHub Secrets：`ALIYUN_REGISTRY_USER`、`ALIYUN_REGISTRY_PASSWORD`、`DEPLOY_SSH_KEY`、`DEPLOY_KNOWN_HOSTS`。不把凭据写进源码和镜像。部署密钥专用于本项目。
 
-容器 `posewear`，端口 `18787:8080`，状态位于 `/opt/posewear/deployed-image.txt`，使用只读文件系统、非 root 进程和自动重启。更新先拉镜像，保留旧容器，检查失败自动回滚。无服务端数据库，收藏、密钥、生成记录仍在浏览器中。
+容器 `posewear`，端口 `18787:8080`，状态位于 `/opt/posewear/deployed-image.txt`，使用只读镜像、独立可写数据挂载、非 root 进程和自动重启。更新先拉镜像，保留旧容器，检查失败自动回滚。管理员账号和自建素材存于私人 SQLite 数据库。
 
 构建通过上游已有的目录发现和 SHA256 校验读取全部公开 JSON，生成指纹资源与中英文静态页面。素材图片保持原站链接（含 CharaDB），不下载和重新分发。容器启动和图库目录请求不依赖上游站点；图片加载仍依赖对应源站。页面注明非官方自部署，保留 MIT 版权与素材来源。
 
 Node 运行层适配上游 Pages 生图代理，同源检查与限流保留；在连接时验证并固定 DNS 结果，阻止内网目标。不会把香港服务器本机引擎开放到公网。用户需自行填写生图服务商密钥。
 
-远程 MCP：`https://yizi.zhengjiao.cc/mcp`，Streamable HTTP、公开只读、无需 Token，复用现有反代。提供列库、检索、取图与组合提示词 4 个工具。服务读取镜像内指纹目录并共享缓存，HTTP 请求无会话，不依赖上游目录或本站公网回环。保留本地 stdio 接入。CI 在真实容器上用 SDK 客户端验证完整工具链。
+远程 MCP：`https://yizi.zhengjiao.cc/mcp`，Streamable HTTP，全部请求必须提供统一管理员 Bearer Token。提供列库、检索、取图与组合提示词 4 个工具，合并管理员上传素材。私人图片链接有效期 15 分钟，不需要把 Token 交给下游图片模型。
+
+网页地址默认跳转 /login，账号 admin，不开放注册。首次部署自动生成密码和 Token，仅 root 可读取 `/opt/posewear/initial-credentials.txt`。后续可在管理页修改密码、重置 Token，不会读取环境变量覆盖数据库中的新凭据。
+
+持久数据位于 `/opt/posewear/data`，SQLite 与 images/ 同目录；部署挂载到 /data，UID 1000 写入，镜像只读。更新前停止旧容器并备份整个数据目录到 `/opt/posewear/backups/`，新容器重用原数据。不要将初始凭据、数据或备份提交 Git，目录和备份应保密。图片校验并转换 WebP，去除 EXIF/GPS，不保留上传原文件。每张最多 8MB，单条最多 8 个视角。
 
 Docker 构建参数 `SITE_URL` 默认使用 HTTPS 域名，部署时显式设置 `PUBLIC_ORIGIN=https://yizi.zhengjiao.cc`，让代理同源验证使用外部域名。更换域名需同时修改两处。运行层不会信任客户端提供的转发协议头。
 

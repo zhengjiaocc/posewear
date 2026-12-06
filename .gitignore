@@ -3,6 +3,7 @@ dist/
 dist-assets/
 assets-raw/
 catalog-snapshot/
+private-data/
 raw/
 # 依赖与本地状态
 node_modules/

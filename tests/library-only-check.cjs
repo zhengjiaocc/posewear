@@ -6,6 +6,11 @@ const base=process.env.U||'http://127.0.0.1:18788/';
   try{
     const page=await browser.newPage({viewport:{width:1440,height:1000}});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(base+'login');
+    await page.locator('[name=username]').fill('admin');
+    await page.locator('[name=password]').fill(process.env.ADMIN_PASSWORD);
+    await page.locator('#loginForm button').click();
+    await page.waitForURL(url=>url.pathname==='/');
     await page.goto(base+'#pose');await page.waitForSelector('#grid .card');
     assert.equal(await page.locator('html').getAttribute('data-library-only'),'');
     assert.ok(await page.locator('#libraryMenu').isVisible());

@@ -5,7 +5,7 @@ import { createCatalogStore } from './catalog-store.mjs';
 
 // Read-only stateless Streamable HTTP. The shared store reads catalogs from the image,
 // without making a request to either our public reverse proxy or the upstream website.
-export function createMcpHandler({directory,publicOrigin}={}) {
+export function createMcpHandler({directory,publicOrigin,privateStore}={}) {
   const store = createCatalogStore({directory});
   return async function handle(req,res) {
     const origin = publicOrigin || 'http://'+req.headers.host;
@@ -13,11 +13,13 @@ export function createMcpHandler({directory,publicOrigin}={}) {
     if(req.method==='OPTIONS') return res.writeHead(204,{
       'access-control-allow-origin':origin,
       'access-control-allow-methods':'POST, OPTIONS',
-      'access-control-allow-headers':'Content-Type, MCP-Protocol-Version, MCP-Session-Id, Accept',
+      'access-control-allow-headers':'Content-Type, MCP-Protocol-Version, MCP-Session-Id, Accept, Authorization',
       'vary':'Origin',
     }).end();
+    if(!privateStore?.token(req))return res.writeHead(401,{'www-authenticate':'Bearer realm="posewear"','cache-control':'no-store'}).end('Administrator token required');
     if(req.method!=='POST') return res.writeHead(405,{'allow':'POST, OPTIONS'}).end();
-    const server = createReferenceServer({store});
+    const authorizedStore={index:store.index,items:async type=>[...await store.items(type),...privateStore.list(type)]};
+    const server = createReferenceServer({store:authorizedStore,imageURL:privateStore.signedURL});
     const transport = new WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true,maxRequestBodySize:65536});
     const cleanup=()=>{void server.close();};
     res.once('close',cleanup);

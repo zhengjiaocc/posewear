@@ -48,6 +48,8 @@ for page in dist.rglob('*.html'):
     text = text.replace('https://posewear.pages.dev',site).replace('__UPSTREAM_IMAGE__','https://posewear.pages.dev')
     text = text.replace('<b>衣姿</b><small>PoseWear</small>', '<b>灵感参考</b><small>自部署</small>')
     text = text.replace('© 衣姿 PoseWear', '灵感参考 · 非官方自部署 · 基于 PoseWear')
+    text = text.replace('收藏、浏览记录、筛选偏好、成人内容开关和试穿记录只保存在你的浏览器（localStorage / IndexedDB），不上传。清除浏览器数据即可删除。', '筛选偏好保存在浏览器；管理员上传的图片、名称、标签和描述保存在本服务器的私人素材库中，可编辑或删除。')
+    text = re.sub(r'(<article id="officialNotice">).*?(</article>)', r'\1<strong>个人素材库</strong><p>本网站为非官方私人部署，仅管理员登录后使用。自建素材保存在服务器，MCP 统一使用管理员 Token。</p>\2', text, flags=re.S)
     # Keep the original gallery layout. This deployment exposes only browsing and MCP.
     text = text.replace('<html ', '<html data-library-only ', 1)
     text = re.sub(r'<a\b[^>]*class="static-dock".*?</a>', '', text, flags=re.S)
@@ -57,6 +59,10 @@ manifest = json.loads((dist/'manifest.webmanifest').read_text(encoding='utf-8'))
 manifest.update(name='灵感参考 · 自部署',short_name='灵感参考')
 (dist/'manifest.webmanifest').write_text(json.dumps(manifest,ensure_ascii=False),encoding='utf-8')
 shutil.copy2(ROOT/'LICENSE',dist/'LICENSE.txt')
+for filename in ('login.html','admin.js','admin.css'):
+    shutil.copy2(ROOT/'src'/filename,dist/filename)
+# Authenticated pages and uploaded portraits must never be retained by the former offline cache.
+(dist/'sw.js').write_text("self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(Promise.all([caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('posewear-')).map(k=>caches.delete(k)))),self.clients.claim()])));",encoding='utf-8')
 # These Pages-only files are not exposed by the Node server.
 shutil.rmtree(dist/'functions',ignore_errors=True)
 print('Container site built with 12 catalogs; image files remain upstream.')
