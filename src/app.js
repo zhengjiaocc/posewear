@@ -67,7 +67,7 @@
 
   function load(type) {
     if (LOAD[type]) return LOAD[type];
-    LOAD[type] = fetch(CATALOG_FILES[type])
+    LOAD[type] = fetch(libraryOnly ? '/api/catalog/'+type : CATALOG_FILES[type])
       .then(res => {
         if (!res.ok) throw Error(res.status);
         return res.json();
@@ -325,7 +325,7 @@
   function searchHaystack(it) {
     if (!it._s) {
       it._s = [
-        it.id, it.ti, it.zh, it.en, it.ja, it.kw,
+        it.material_uid, it.id, it.no, it.ti, it.zh, it.en, it.ja, it.kw, it.image_uid, ...(it.angles||[]).map(a=>a.image_uid),
         it.cat, it.catEn, it.catJa, it.line, it.lineJa,
         it.no, it.sec, it.len, it.st,
         ...(it.angles || []).flatMap(a => [a.zh, a.en, a.ja]),
@@ -433,10 +433,10 @@
     const hint = it.type === 'pose' ? '深度图' : '线稿';
     const number = mate
       ? `<button class="badge card-flip" type="button" data-a="flip" title="${label}" aria-label="${label}">` +
-        `<span>${esc(it.no)}</span>` +
+        `<span title="原编号 ${esc(it.no||it.id)}">${esc(it.material_uid||it.no||it.id)}</span>` +
         `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6l2 2m0-5v5h-5M21 12a9 9 0 0 1-15 6l-2-2m0 5v-5h5"/></svg>` +
         `<em class="flip-hint" aria-hidden="true">${hint}</em></button>`
-      : `<span class="badge">${esc(it.no)}</span>`;
+      : `<span class="badge" title="原编号 ${esc(it.no||it.id)}">${esc(it.material_uid||it.no||it.id)}</span>`;
     return `<div class="card-badges">${number}${it.a ? '<span class="badge age">18+</span>' : ''}</div>`;
   }
 
@@ -478,9 +478,9 @@
     const w = hasAngles ? 300 : it.type === 'portrait' ? 400 : 360;
     const h = hasAngles ? 400 : it.type === 'portrait' ? 500 : 540;
     const topBadge = hasAngles
-      ? (isPose || isDepth ? cardBadges(it) : `<span class="badge">${esc(it.no)}</span>${it.a ? '<span class="badge age">18+</span>' : ''}`) +
+      ? (isPose || isDepth ? cardBadges(it) : `<span class="badge">${esc(it.material_uid||it.no)}</span>${it.a ? '<span class="badge age">18+</span>' : ''}`) +
         `<div class="angs">${cardAngles(origin, it)}</div>`
-      : '';
+      : (it.material_uid ? `<span class="badge material-badge">${esc(it.material_uid)}</span>` : '');
 
     return (
       `<article class="card ${window.X?.batchPicked?.(it.k) ? 'picked' : ''} ${isSel ? 'sel' : ''}" data-k="${origin.k}"${origin !== it ? ` data-show="${it.k}"` : ''} style="animation-delay:${delay || 0}ms">` +
@@ -2046,6 +2046,7 @@
     $('#lbSide').innerHTML =
       `<div class="mu">${TNAME[st.tab]} · 第 ${li + 1} / ${st.list.length} 项</div>` +
       `<h2>${esc(title(it))}</h2>` +
+      (it.material_uid ? `<div class="material-identity"><code>${esc(it.material_uid)}</code><small>原编号 ${esc(it.no||it.id)}</small><code>${esc((it.angles?.[it.ai]||it).image_uid||'')}</code></div>` : '') +
       `<div class="mu">${esc(meta)}</div>${jaLine}` +
       `<div id="lbPal" class="lb-pal" hidden></div>` +
       `${isPose || isDepth ? '<div id="lbPair"></div>' : ''}${angHtml}` +
@@ -2232,7 +2233,7 @@
 
   // ---------- Routing ----------
   function openById(id) {
-    const it = st.list.find(x => x.id === id) || (DATA[st.tab] || []).find(x => x.id === id);
+    const it = st.list.find(x => x.id === id || x.material_uid?.toLowerCase()===id.toLowerCase()) || (DATA[st.tab] || []).find(x => x.id === id || x.material_uid?.toLowerCase()===id.toLowerCase());
     if (!it) return toast('未找到该条目');
     if (!ok(it)) return ageAsk(() => openById(id));
     const sharedAngle = location.hash.split('/')[2];

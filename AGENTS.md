@@ -10,6 +10,8 @@
 
 管理员HTTP MCP默认包含18+目录，只有POSEWEAR_ALLOW_ADULT=0才关闭；网页新偏好默认开启18+，已保存的关闭偏好保留。编号查询不要求系列，但系列+编号才可消除系列内重复，完整唯一ID直接定位。P008默认返回四个系列，不可擅自选第一条。
 
+当前编号方案：deploy/id-registry.mjs 在持久SQLite新增material_ids/image_ids/id_sequences，启动先完整分配内置素材，后续只追加，绝不重建或回收映射。所有库素材跨系列使用前缀+6位数永久号，图片有永久image_uid。内部item.id/no保留，新字段material_uid/image_uid；HTTP MCP material_id输出新号、legacy_material_id/original_number保留旧号。view_images支持library+image_id直接取图。网页/api/catalog/:library返回编号目录，卡片/详情显示与MCP相同编号，原列表顺序/布局保留。私人移库不改素材号，改图标签不改图片号，替换图片会新分配；删除不回收。tests/id-registry-check.mjs验证重启/重排/编辑/替换/不回收及MCP新旧兼容。备份必须包含此SQLite映射。
+
 HTTP MCP 只暴露5个工具：get_catalog（4大类/12库）、get_library（库内真实筛选值）、list_materials（必须选库、精确展示编号或属性筛选）、get_material（库+唯一ID的详情与所有views）、view_images（单图/最多6项拼图）。禁止增加跨库默认或旧工具别名，禁止数组角度索引。实现规则位于 mcp/library-model.mjs；展示编号可重复，完整身份是library+material_id。角度与颜色等variant分开，view_id来自实际数据，缺图不伪造。描述和schema必须有清晰参数来源与调用示例。无结果不放宽；无效字段和值给修正；cursor绑定查询条件及数据。
 
 这不是必须逐项完成的五步仪式。有明确库和编号时直接 list_materials，不先遍历目录/标签。number小写可查；keyword中的真实编号+库名+查询用语会规范化，明确系列可提取，报告query_adjustments；不移除其他真实描述约束、不跨库。编号歧义提供suggested_call直接看候选拼图；误传展示编号到get_material提供结构化retry。真实P008用例须持续回归。

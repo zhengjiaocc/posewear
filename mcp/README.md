@@ -28,8 +28,18 @@
 
 ## 编号、唯一 ID 与图片变体
 
+网页和 HTTP MCP 使用同一份持久编号映射，保存在数据卷的 SQLite 中。所有库按不同前缀分配连续素材号：POSE、DEPTH、PORTRAIT、EXPR、HAIR、OUTFIT、ANIME、DYNASTY、SCENE、LIGHT、PROP、FURN。素材号跨系列分配，不随名称/分类/系列改变或图片数组重排而变化；删除后不回收。私人素材移动库也保留已分配编号，前缀代表最初分配时的库，查询仍按当前 library。
+
+例如素材 `POSE-000123` 的图片有 `POSE-000123-FRONT`、`POSE-000123-SIDE` 等。无多图时为 `-DEFAULT`，颜色等变体分配 `-V001` 等永久图片号。修改变体名称不改号，替换文件分配新号；后缀名称只是分配时的提示，实际 label/kind 以返回记录为准。缺图不分配假记录。
+
+- `list_materials({"library":"pose","number":"POSE-000123"})` 唯一查素材；原 `P008` 仍可查系列候选。
+- `get_material({"library":"pose","material_id":"POSE-000123"})` 取详情；旧 `full_single_P008` 继续兼容。
+- `view_images({"items":[{"library":"pose","image_id":"POSE-000123-SIDE"}]})` 直接看指定图片；也可使用素材ID+view_id。
+- 返回 `material_id` / `views[].image_id` 为新编号，`legacy_material_id` / `original_number` 保留旧身份。网页卡片显示素材号，详情显示素材号、原编号、当前图号。网页搜索支持新旧编号，旧hash链接继续有效。
+- 线稿与深度姿势各有独立素材号，通过 `get_material.related_material` 关联对应素材。
+
 - 一条素材是一套动作或一个参考对象，下面有若干张图片。
-- **library + material_id 唯一定位**。不同库可能有相同 material_id。
+- 新素材 ID 全站唯一；旧完整ID仍需库区分。所有查询依然显式传 library，避免误选库。
 - **number 是展示编号，允许重复**。管理员 HTTP MCP 默认开启18+，姿势 P002/P008 都会返回四个系列的候选。系列不是查询必填项；`list_materials({"library":"pose","number":"P008"})` 会报告 number_ambiguous。精确定位时增加 `filters:{"series":["全身·性感"]}`，或者使用完整唯一 material_id。不能取第一条作为唯一答案。可用服务器环境变量 `POSEWEAR_ALLOW_ADULT=0` 显式关闭。
 - view_id 使用每条结果的 views，不使用数组索引。常见角度 front/high/low/side/oblique/back/eye；不同库原数组顺序不同，缺图不伪造。
 - 发型“棕发/黑发”等属于 variant，使用返回的 variant ID，不冒充角度。无多图的素材只有 default 图片。

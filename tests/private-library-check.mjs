@@ -15,6 +15,8 @@ await client.connect(new StreamableHTTPClientTransport(new URL('/mcp',base),{req
 try {
   if(process.argv.includes('--verify-persistence')) {
     const record=(await items()).find(x=>x.kw==='private-regression-persist');assert.ok(record,'uploaded material persists across restart');
+    assert.match(record.material_uid,/^PORTRAIT-\d{6}$/);assert.ok(record.angles.every(a=>a.image_uid.startsWith(record.material_uid+'-')));
+    const stable=await client.callTool({name:'get_material',arguments:{library:'portrait',material_id:record.material_uid}});assert.equal(stable.structuredContent.material_id,record.material_uid);assert.equal(stable.structuredContent.views[0].image_id,record.angles[0].image_uid);
     const response=await request(new URL(record.angles[0].i).pathname,{headers:{cookie}});assert.equal(response.status,200);
     assert.equal((await admin('materials/'+record.id,{method:'DELETE'})).status,200);
     assert.equal((await request(new URL(record.angles[0].i).pathname,{headers:{cookie}})).status,404);
@@ -36,12 +38,12 @@ try {
     Object.entries({title:'私人测试人物',collection:'portrait',category:'自建人物',tags:'private-regression-persist',zh:'测试上传人像',en:'private portrait',labels:JSON.stringify(['正面','侧面'])}).forEach(([k,v])=>form.set(k,v));
     form.append('images',new Blob([pixels],{type:'image/png'}),'front.png');form.append('images',new Blob([pixels],{type:'image/png'}),'side.png');
     const saved=await admin('materials',{method:'POST',body:form});assert.equal(saved.status,200,await saved.clone().text());
-    const record=(await saved.json()).item;assert.equal(record.angles.length,2);
+    const record=(await saved.json()).item;assert.equal(record.angles.length,2);assert.match(record.material_uid,/^PORTRAIT-\d{6}$/);
     const path=new URL(record.angles[0].i).pathname;
     assert.equal((await request(path)).status,401);
     const photo=await request(path,{headers:{cookie}});assert.equal(photo.status,200);assert.equal(photo.headers.get('content-type'),'image/webp');
     const metadata=await sharp(Buffer.from(await photo.arrayBuffer())).metadata();assert.ok(!metadata.exif);
-    const search=await client.callTool({name:'list_materials',arguments:{keyword:'private-regression-persist',library:'portrait',source:'private'}});assert.equal(search.structuredContent.items[0].material_id,record.id);
+    const search=await client.callTool({name:'list_materials',arguments:{keyword:'private-regression-persist',library:'portrait',source:'private'}});assert.equal(search.structuredContent.items[0].legacy_material_id,record.id);
     const image=await client.callTool({name:'get_material',arguments:{library:'portrait',material_id:record.id}});assert.ok(!image.isError);
     const seen=await client.callTool({name:'view_images',arguments:{items:[{library:'portrait',material_id:record.id,view_id:image.structuredContent.views[1].view_id}]}});
     assert.ok(!seen.isError,JSON.stringify(seen.content));

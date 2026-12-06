@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { collections } from '../scripts/catalog-source.mjs';
+import { createIdRegistry } from './id-registry.mjs';
 
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const random=()=>randomBytes(32).toString('base64url');
@@ -12,6 +13,7 @@ function fail(status,message){throw Object.assign(new Error(message),{status});}
 export async function createPrivateStore(directory,origin) {
   await fs.mkdir(path.join(directory,'images'),{recursive:true,mode:0o700});
   const db=new DatabaseSync(path.join(directory,'library.sqlite'));
+  const ids=createIdRegistry(db);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY,value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY,expires INTEGER NOT NULL);
@@ -43,7 +45,7 @@ export async function createPrivateStore(directory,origin) {
   function logout(req){const raw=req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith('pw_session='))?.slice(11);if(raw)db.prepare('DELETE FROM sessions WHERE hash=?').run(digest(raw));}
   function rotate(value){if(!password(value))fail(401,'密码不正确');const raw=random();set('token',digest(raw));return raw;}
   function changePassword(old,next){if(!password(old))fail(401,'原密码不正确');if(typeof next!=='string'||next.length<12||next.length>128)fail(400,'新密码需为 12–128 个字符');const salt=random();set('password',salt+':'+scryptSync(next,salt,64).toString('hex'));db.exec('DELETE FROM sessions');}
-  function list(type){return db.prepare('SELECT collection,record FROM materials ORDER BY created DESC').all().filter(row=>!type||row.collection===type).map(row=>({...JSON.parse(row.record),collection:row.collection,private:true}));}
+  function list(type){return db.prepare('SELECT collection,record FROM materials ORDER BY created DESC').all().filter(row=>!type||row.collection===type).map(row=>ids.assign(row.collection,[{...JSON.parse(row.record),collection:row.collection,private:true}])[0]);}
   function signedURL(url){const u=new URL(url,origin);if(u.origin!==new URL(origin).origin||!/^\/media\/[a-f0-9]{32}\.webp$/.test(u.pathname))return url;const exp=Math.floor(Date.now()/1000)+900;const sig=createHmac('sha256',get('signing')+get('token')).update(u.pathname+':'+exp).digest('base64url');return u.origin+u.pathname+'?expires='+exp+'&sig='+sig;}
   function validLink(url){const exp=Number(url.searchParams.get('expires'));if(!Number.isInteger(exp)||exp<Math.floor(Date.now()/1000)||exp>Math.floor(Date.now()/1000)+900)return false;const expected=createHmac('sha256',get('signing')+get('token')).update(url.pathname+':'+exp).digest('base64url');return equal(url.searchParams.get('sig')||'',expected);}
   function text(data,key,max,required=false){const value=data.get(key);if(value!==null&&typeof value!=='string')fail(400,'字段格式错误');const s=(value||'').trim();if(s.length>max||required&&!s)fail(400,'请填写有效的名称与描述');return s;}
@@ -75,11 +77,11 @@ export async function createPrivateStore(directory,origin) {
       if(!files.length&&labels.length)record.angles=record.angles.map((a,i)=>({...a,zh:labels[i]||a.zh,en:labels[i]||a.en}));
       db.prepare('INSERT INTO materials VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET collection=excluded.collection,record=excluded.record').run(record.id,type,JSON.stringify(record),Date.now());
       if(files.length&&previous)await removeFiles(previous);
-      return {...record,collection:type};
+      return ids.assign(type,[{...record,collection:type}])[0];
     } catch(error){for(const key of created)await fs.unlink(path.join(directory,'images',key)).catch(()=>{});throw error;}
   }
   async function removeFiles(record){for(const angle of record.angles||[]){const key=new URL(angle.i).pathname.split('/').pop();if(/^[a-f0-9]{32}\.webp$/.test(key))await fs.unlink(path.join(directory,'images',key)).catch(()=>{});}}
   async function remove(id){const row=db.prepare('SELECT record FROM materials WHERE id=?').get(id);if(!row)fail(404,'素材不存在');db.prepare('DELETE FROM materials WHERE id=?').run(id);await removeFiles(JSON.parse(row.record));}
   async function media(url){const key=url.pathname.slice('/media/'.length);if(!/^[a-f0-9]{32}\.webp$/.test(key))fail(404,'图片不存在');try{return await fs.readFile(path.join(directory,'images',key));}catch{fail(404,'图片不存在');}}
-  return {token,session,login,logout,rotate,changePassword,list,save,remove,signedURL,validLink,media,close:()=>db.close()};
+  return {token,session,login,logout,rotate,changePassword,list,save,remove,signedURL,validLink,media,assignIds:ids.assign,pairedMaterial:ids.paired,close:()=>db.close()};
 }

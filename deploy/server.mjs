@@ -7,11 +7,23 @@ import { publicFetch } from './public-fetch.mjs';
 import { createMcpHandler } from '../mcp/http.mjs';
 import { createPrivateStore } from './private-store.mjs';
 import { createAdminApi } from './admin-api.mjs';
+import { createCatalogStore } from '../mcp/catalog-store.mjs';
+import { collections } from '../scripts/catalog-source.mjs';
 
 const root = path.resolve(process.env.STATIC_ROOT || 'dist');
 const port = Number(process.env.PORT || 8080);
 const publicOrigin=process.env.PUBLIC_ORIGIN||`http://localhost:${port}`;
 const privateStore=await createPrivateStore(path.resolve(process.env.DATA_DIR||'private-data'),publicOrigin);
+const catalogs=createCatalogStore({directory:root});
+const numberedCatalogs=new Map();
+// Allocate all builtin identities before serving traffic; array reorder never reallocates.
+for(const type of Object.keys(collections)){
+  const items=await catalogs.items(type);
+  const numbered=privateStore.assignIds(type,[...items].sort((a,b)=>a.id.localeCompare(b.id,'en')));
+  const lookup=new Map(numbered.map(item=>[item.id,item]));
+  numberedCatalogs.set(type,items.map(item=>lookup.get(item.id)));
+}
+privateStore.list();
 const admin=createAdminApi(privateStore,publicOrigin);
 const mcp = createMcpHandler({directory:root,publicOrigin,privateStore});
 const headersFile = await fs.readFile(path.join(root,'_headers'),'utf8');
@@ -48,6 +60,12 @@ const server = http.createServer(async(req,res)=>{
     if(!publicFile&&!privateStore.session(req)&&!privateStore.token(req)) {
       if(req.method==='GET'&&(url.pathname==='/'||url.pathname.endsWith('.html')||url.pathname.endsWith('/')))return res.writeHead(302,{'location':'/login','cache-control':'no-store'}).end();
       return res.writeHead(401,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({error:'请先登录'}));
+    }
+    const catalogRoute=url.pathname.match(/^\/api\/catalog\/(\w+)$/);
+    if(catalogRoute){
+      if(req.method!=='GET')return res.writeHead(405).end();
+      const items=numberedCatalogs.get(catalogRoute[1]);if(!items)return res.writeHead(404).end();
+      return res.writeHead(200,{'content-type':'application/json; charset=utf-8','cache-control':'private, no-store'}).end(JSON.stringify({items}));
     }
     if(url.pathname==='/api/proxy') {
       const headers = new Headers();

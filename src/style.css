@@ -8725,3 +8725,6 @@ html[data-library-only] [data-x="sel"],
 html[data-library-only] [data-x="try"],
 html[data-library-only] [data-skt="fav"],
 html[data-library-only] #sort option[value="fav"] { display: none !important; }
+
+/* Stable identities preserve the existing gallery layout. */
+.material-identity{display:flex;flex-wrap:wrap;gap:6px 12px;margin:10px 0;font-size:12px;overflow-wrap:anywhere}.material-identity code{background:var(--surface,#f5f5f5);padding:4px 7px;border-radius:6px}.material-identity small{color:var(--muted,#777);align-self:center}.material-badge{position:absolute;top:10px;left:10px;z-index:1}.card .badge{font-size:10px!important;white-space:nowrap}.card .card-flip span{font-size:10px}

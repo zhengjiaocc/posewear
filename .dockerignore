@@ -15,6 +15,7 @@
 !deploy/public-fetch.mjs
 !deploy/private-store.mjs
 !deploy/admin-api.mjs
+!deploy/id-registry.mjs
 !post.py
 !seo.py
 !LICENSE

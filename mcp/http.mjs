@@ -20,7 +20,7 @@ export function createMcpHandler({directory,publicOrigin,privateStore}={}) {
     }).end();
     if(!privateStore?.token(req))return res.writeHead(401,{'www-authenticate':'Bearer realm="posewear"','cache-control':'no-store'}).end('Administrator token required');
     if(req.method!=='POST') return res.writeHead(405,{'allow':'POST, OPTIONS'}).end();
-    const authorizedStore={index:store.index,items:async type=>[...await store.items(type),...privateStore.list(type)]};
+    const authorizedStore={index:store.index,paired:privateStore.pairedMaterial,items:async type=>[...privateStore.assignIds(type,await store.items(type)),...privateStore.list(type)]};
     // This endpoint is administrator-only; include the complete catalog by default.
     const server = createReferenceServer({store:authorizedStore,imageURL:privateStore.signedURL,readImage,showAdult:process.env.POSEWEAR_ALLOW_ADULT!=='0'});
     const transport = new WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true,maxRequestBodySize:65536});

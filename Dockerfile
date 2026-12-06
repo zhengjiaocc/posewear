@@ -26,7 +26,7 @@ ENV BUILD_HASH=$BUILD_HASH
 LABEL org.opencontainers.image.source="https://github.com/zhengjiaocc/posewear"
 COPY --from=site --chown=node:node /app/dist ./dist
 COPY --chown=node:node functions ./functions
-COPY --chown=node:node deploy/server.mjs deploy/public-fetch.mjs deploy/private-store.mjs deploy/admin-api.mjs ./deploy/
+COPY --chown=node:node deploy/server.mjs deploy/public-fetch.mjs deploy/private-store.mjs deploy/admin-api.mjs deploy/id-registry.mjs ./deploy/
 COPY --chown=node:node mcp ./mcp
 COPY --chown=node:node scripts/catalog-source.mjs ./scripts/
 COPY --chown=node:node src/references.js ./src/
