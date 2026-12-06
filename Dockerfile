@@ -9,8 +9,7 @@ ENV PYTHONUTF8=1
 ARG SITE_URL=https://yizi.zhengjiao.cc
 ENV POSEWEAR_SITE=$SITE_URL
 COPY src ./src
-COPY functions ./functions
-COPY post.py seo.py LICENSE ./
+COPY LICENSE ./
 COPY scripts/build-container-site.py ./scripts/
 COPY tests/check_csp.py ./tests/
 COPY --from=catalogs /app/catalog-snapshot ./catalog-snapshot
@@ -25,8 +24,7 @@ ARG BUILD_HASH=unknown
 ENV BUILD_HASH=$BUILD_HASH
 LABEL org.opencontainers.image.source="https://github.com/zhengjiaocc/posewear"
 COPY --from=site --chown=node:node /app/dist ./dist
-COPY --chown=node:node functions ./functions
-COPY --chown=node:node deploy/server.mjs deploy/public-fetch.mjs ./deploy/
+COPY --chown=node:node deploy/server.mjs ./deploy/
 COPY --chown=node:node mcp ./mcp
 COPY --chown=node:node scripts/catalog-source.mjs ./scripts/
 COPY --chown=node:node src/references.js ./src/

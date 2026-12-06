@@ -16,16 +16,6 @@ for(const name of catalogNames){
   assert.ok(items.length>0);
   console.log(name+': '+items.length);
 }
-assert.equal((await fetch(new URL('/api/proxy',base),{method:'OPTIONS'})).status,204);
-assert.equal((await fetch(new URL('/api/proxy',base))).status,403);
-const sameOrigin = await fetch(new URL('/api/proxy',base),{headers:{origin:publicOrigin}});
-assert.equal(sameOrigin.status,400,'Same-origin browser request must pass origin validation');
-assert.match(await sameOrigin.text(),/x-target-url/);
-const crossOrigin = await fetch(new URL('/api/proxy',base),{headers:{origin:'https://untrusted.example'}});
-assert.equal(crossOrigin.status,403);
-for(const target of ['http://127.0.0.1/v1/images/generations','http://172.17.0.1/v1/images/generations']){
-  const response=await fetch(new URL('/api/proxy',base),{headers:{origin:publicOrigin,'x-target-url':target,'x-proxy-custom':'1'}});
-  assert.ok([403,502].includes(response.status),'Private network target denied');
-}
+assert.equal((await fetch(new URL('/api/proxy',base),{method:'POST'})).status,405);
 assert.equal((await fetch(new URL('/missing-page',base))).status,404);
-console.log('PASS: homepage, security headers, all catalogs, proxy boundaries, 404 and health.');
+console.log('PASS: homepage, security headers, all catalogs, removed generation API, 404 and health.');
