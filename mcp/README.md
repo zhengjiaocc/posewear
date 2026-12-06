@@ -34,7 +34,7 @@ npm ci
 codex mcp add posewear -- node "$PWD/mcp/server.mjs"
 ```
 
-新启的 Codex 会话可以发现这四个工具。项目中的 [PoseWear skill](../.agents/skills/posewear/SKILL.md) 提供选图工作流。
+新启的 MCP 客户端会发现这五个工具。查看画面时请调用 `posewear_view_image`，链接和文字详情不等于模型已看到图片。
 
 其他支持 stdio 的 MCP 客户端可以使用以下配置。将路径替换为实际仓库的绝对路径：
 
