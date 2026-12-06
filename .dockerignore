@@ -2,6 +2,8 @@
 !Dockerfile
 !src/
 !src/**
+!functions/
+!functions/**
 !scripts/
 !scripts/catalog-source.mjs
 !scripts/snapshot-catalogs.mjs
@@ -10,6 +12,9 @@
 !tests/check_csp.py
 !deploy/
 !deploy/server.mjs
+!deploy/public-fetch.mjs
+!post.py
+!seo.py
 !LICENSE
 !package.json
 !package-lock.json

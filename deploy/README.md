@@ -6,15 +6,15 @@
 
 阿里云镜像：`crpi-8ziiuyfb132t82h4.cn-guangzhou.personal.cr.aliyuncs.com/zhengjiao-app/posewear`
 
-推送 main 后，GitHub Actions 构建 linux/amd64 镜像，运行素材浏览、12 库目录、HTTP MCP 和容器冒烟检查，然后发布提交 SHA / latest 标签，SSH 到 hk 部署对应 SHA。
+推送 main 后，GitHub Actions 构建 linux/amd64 镜像，运行代理协议测试、12 库目录和容器冒烟检查，然后发布提交 SHA / latest 标签，SSH 到 hk 部署对应 SHA。
 
 GitHub Secrets：`ALIYUN_REGISTRY_USER`、`ALIYUN_REGISTRY_PASSWORD`、`DEPLOY_SSH_KEY`、`DEPLOY_KNOWN_HOSTS`。不把凭据写进源码和镜像。部署密钥专用于本项目。
 
-容器 `posewear`，端口 `18787:8080`，状态位于 `/opt/posewear/deployed-image.txt`，使用只读文件系统、非 root 进程和自动重启。更新先拉镜像，保留旧容器，检查失败自动回滚。无服务端数据库，不保存用户密钥、照片或生成记录。
+容器 `posewear`，端口 `18787:8080`，状态位于 `/opt/posewear/deployed-image.txt`，使用只读文件系统、非 root 进程和自动重启。更新先拉镜像，保留旧容器，检查失败自动回滚。无服务端数据库，收藏、密钥、生成记录仍在浏览器中。
 
-构建通过上游已有的目录发现和 SHA256 校验读取全部公开 JSON，生成精简素材浏览页与指纹资源。素材图片保持原站链接（含 CharaDB），不下载和重新分发。容器启动和图库目录请求不依赖上游站点；图片加载仍依赖对应源站。页面注明非官方自部署，保留 MIT 版权与素材来源。
+构建通过上游已有的目录发现和 SHA256 校验读取全部公开 JSON，生成指纹资源与中英文静态页面。素材图片保持原站链接（含 CharaDB），不下载和重新分发。容器启动和图库目录请求不依赖上游站点；图片加载仍依赖对应源站。页面注明非官方自部署，保留 MIT 版权与素材来源。
 
-运行层只提供素材浏览和 MCP，已移除生图代理。镜像只包含素材浏览和 MCP 必需的运行代码。
+Node 运行层适配上游 Pages 生图代理，同源检查与限流保留；在连接时验证并固定 DNS 结果，阻止内网目标。不会把香港服务器本机引擎开放到公网。用户需自行填写生图服务商密钥。
 
 远程 MCP：`https://yizi.zhengjiao.cc/mcp`，Streamable HTTP、公开只读、无需 Token，复用现有反代。提供列库、检索、取图与组合提示词 4 个工具。服务读取镜像内指纹目录并共享缓存，HTTP 请求无会话，不依赖上游目录或本站公网回环。保留本地 stdio 接入。CI 在真实容器上用 SDK 客户端验证完整工具链。
 

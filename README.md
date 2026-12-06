@@ -1,15 +1,3 @@
-# 灵感参考 · 素材库与 MCP
-
-本分支已精简为只读视觉素材库，保留 12 类素材、搜索、分类、视角查看和中英文描述。已移除工作台、画布、API Key 设置、生图、生成记录与生图代理。下方为上游项目历史说明。
-
-- 素材浏览：https://yizi.zhengjiao.cc/#pose
-- HTTP MCP：https://yizi.zhengjiao.cc/mcp （Streamable HTTP，无需 Token）
-- 本地：`npm ci` → `npm run snapshot` → `npm run build` → `npm start`。
-- MCP 提供列库、搜索、指定视角取图和组合提示词，详见 [MCP 文档](mcp/README.md)。
-- 名称和描述保存在镜像，图片保留原站链接，版权和来源署名不变。
-
----
-
 <div align="center">
 
 <br>

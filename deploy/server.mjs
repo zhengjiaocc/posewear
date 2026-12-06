@@ -2,6 +2,8 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { onRequest } from '../functions/api/proxy.js';
+import { publicFetch } from './public-fetch.mjs';
 import { createMcpHandler } from '../mcp/http.mjs';
 
 const root = path.resolve(process.env.STATIC_ROOT || 'dist');
@@ -31,6 +33,17 @@ const server = http.createServer(async(req,res)=>{
     const url = new URL(req.url,origin);
     if(url.pathname==='/mcp' || url.pathname==='/mcp/') return await mcp(req,res);
     if(url.pathname==='/health') return res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({status:'ok',revision:process.env.BUILD_HASH||'development'}));
+    if(url.pathname==='/api/proxy') {
+      const headers = new Headers();
+      for(const [key,value] of Object.entries(req.headers)) if(value!==undefined) headers.set(key,Array.isArray(value)?value.join(', '):value);
+      // Never trust a caller-supplied Cloudflare identity on a directly exposed port.
+      headers.set('cf-connecting-ip',req.socket.remoteAddress||'unknown');
+      const request = new Request(url,{method:req.method,headers,
+        ...(req.method==='POST'?{body:Readable.toWeb(req),duplex:'half'}:{})});
+      const response = await onRequest({request,env:process.env,fetch:publicFetch});
+      res.writeHead(response.status,{...security,...Object.fromEntries(response.headers)});
+      return stream(res,response.body);
+    }
     if(!['GET','HEAD'].includes(req.method)) return res.writeHead(405).end();
     const pathname = decodeURIComponent(url.pathname);
     if(pathname.includes('\0') || pathname.split('/').some(p=>p.startsWith('.')) || pathname.includes('\\')) return res.writeHead(404).end();

@@ -1,17 +1,4 @@
-# AGENTS.md — 灵感参考：素材库与 MCP
-
-## 当前分支说明（优先于下方上游手册）
-
-用户要求精简为只读素材库。已移除工作台、画布、AI 生图、API Key 配置、生成记录和代理。下方原始手册仅保留为上游素材处理参考，其中工作台、旧测试和 Pages 部署说明不适用于本分支。
-
-- 线上 https://yizi.zhengjiao.cc/ ，MCP https://yizi.zhengjiao.cc/mcp （Streamable HTTP、公开只读）。
-- src/index.html、src/app.js、src/style.css 是精简浏览页；src/references.js 与 MCP 共用格式。
-- scripts/build-container-site.py 从 catalog-snapshot 构建 dist：12 份指纹 JSON、一个 JS、一个 CSS。dist 仅含构建产物。图片保留原站链接，不下载。
-- deploy/server.mjs 只提供静态文件、/health、/mcp。保留 stdio 入口 mcp/server.mjs。
-- npm ci、npm run snapshot、npm run build、npm start 启动；npm test 验证 stdio。
-- tests/mcp-http-check.mjs、tests/library-ui-check.cjs、deploy/smoke.mjs 在启动服务后验证 HTTP MCP 和素材浏览；使用 MCP_URL/U、PUBLIC_ORIGIN 配置测试地址。
-- CI 验证真实容器后推送阿里云镜像并通过 SSH hk 部署；PUBLIC_ORIGIN 固定外部域名。
-- 保留 MIT 及图片来源署名，CharaDB 只热链。不要提交凭据。显式列文件提交。
+# AGENTS.md — 衣姿 PoseWear 开发与交接手册
 
 给接手本项目的开发者 / AI 看的运行手册。用户向说明在 README.md（五语：中/英/日/越/土），这里只讲怎么开发、构建、测试、部署和避坑。
 
