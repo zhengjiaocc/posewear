@@ -82,4 +82,4 @@ jobs:
             "sudo -n docker login '$REGISTRY' -u '$REGISTRY_USER' --password-stdin >/dev/null"
           ssh "${options[@]}" -p 33940 ubuntu@152.32.226.93 \
             "sudo -n python3 /home/ubuntu/posewear-deploy.py '$IMAGE:$GITHUB_SHA'"
-          curl --retry 4 --retry-delay 3 --fail http://152.32.226.93:18787/health
+          curl --connect-timeout 10 --max-time 15 --retry 2 --retry-delay 3 --fail http://152.32.226.93:18787/health
