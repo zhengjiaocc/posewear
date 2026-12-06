@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/posewear
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/posewear
           chmod 600 ~/.ssh/posewear
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           trap 'rm -f ~/.ssh/posewear' EXIT
