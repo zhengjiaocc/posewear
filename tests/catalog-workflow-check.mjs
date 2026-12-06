@@ -1,36 +1,65 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import sharp from 'sharp';
-import { Client,InMemoryTransport } from '@modelcontextprotocol/client';
-import { createReferenceServer } from '../mcp/tools.mjs';
-import { queryCatalog } from '../mcp/catalog-query.mjs';
-import { collections } from '../scripts/catalog-source.mjs';
-const image=await sharp({create:{width:60,height:80,channels:3,background:'#edc9d1'}}).jpeg().toBuffer();
-const fixture={pose:[{id:'cute-pose',zh:'比心站姿',en:'heart gesture',cat:'可爱',line:'全身·标准',angles:[{zh:'正面',en:'front',i:'https://images.example/front.jpg'},{zh:'侧面',en:'side',i:'https://images.example/side.jpg'}]},{id:'ordinary',zh:'普通站姿',cat:'站姿',angles:[{zh:'正面',i:'https://images.example/regular.jpg'}]},{id:'private',ti:'我的坐姿',private:true,kw:'生日 可爱',cat:'坐姿',angles:[{zh:'正面',i:'https://images.example/private.jpg'}]},{id:'hidden',a:1,cat:'可爱',angles:[{zh:'正面',i:'https://images.example/hidden.jpg'}]}],portrait:[{id:'portrait',ti:'短发',sec:'正脸',len:'短发',i:'https://images.example/person.jpg'}]};
+import {Client,InMemoryTransport} from '@modelcontextprotocol/client';
+import {createReferenceServer} from '../mcp/tools.mjs';
+import {collections} from '../scripts/catalog-source.mjs';
+import {listLibrary,materialViews} from '../mcp/library-model.mjs';
+const bytes=await sharp({create:{width:60,height:80,channels:3,background:'#edc9d1'}}).jpeg().toBuffer();
+const fixture={pose:[
+ {id:'full_single_P002',no:'P002',zh:'坐姿',line:'全身·标准',cat:'坐姿',angles:[{zh:'正面',en:'front view',i:'https://images.example/front.jpg'},{zh:'侧面',en:'side view',i:'https://images.example/side.jpg'}]},
+ {id:'upper80v2_P002',no:'P002',zh:'比心',line:'上半身',cat:'可爱',angles:[{zh:'侧面',en:'side view',i:'https://images.example/cute-side.jpg'},{zh:'正面',en:'front view',i:'https://images.example/cute-front.jpg'}]},
+ {id:'private',no:'自定义',ti:'私人姿势',private:true,line:'自定义',cat:'坐姿',kw:'生日 可爱',angles:[{zh:'正面',i:'https://images.example/private.jpg'}]},
+ {id:'hidden',no:'P002',a:1,line:'双人互动',cat:'贴脸',angles:[{zh:'正面',i:'https://images.example/hidden.jpg'}]},
+],depth:[{id:'full_single_P002',no:'P002',zh:'深度坐姿',line:'全身·标准',cat:'坐姿',angles:[{zh:'侧面',en:'side view',i:'https://images.example/depth-side.jpg'},{zh:'正面',en:'front view',i:'https://images.example/depth-front.jpg'}]}],portrait:[{id:'face',no:'F001',ti:'短发',sec:'正脸',len:'短发',i:'https://images.example/person.jpg'}],hair:[{id:'H001',ti:'长发',cat:'发型',angles:[{zh:'棕发',en:'brown hair',i:'https://images.example/brown.jpg'},{zh:'黑发',en:'black hair',i:'https://images.example/black.jpg'}]}]};
 const store={index:async()=>({site:'https://gallery.example/',assetHost:'https://images.example/'}),items:async type=>fixture[type]||[]};
-let reads=0;const server=createReferenceServer({store,readImage:async ref=>{reads++;if(ref.url.includes('private'))throw Error('source unavailable');return {data:image.toString('base64'),mimeType:'image/jpeg',width:60,height:80};}});
-const [left,right]=InMemoryTransport.createLinkedPair();const client=new Client({name:'workflow-check',version:'1'});
-const call=async(name,args={})=>{const result=await client.callTool({name:'posewear_'+name,arguments:args});assert.ok(!result.isError,JSON.stringify(result.content));return result;};
+let reads=0;const selected=[];
+const server=createReferenceServer({store,readImage:async ref=>{reads++;selected.push(ref.url);if(ref.url.includes('private'))throw Error('unavailable');return {data:bytes.toString('base64'),mimeType:'image/jpeg',width:60,height:80};}});
+const client=new Client({name:'library-workflow-test',version:'2'});const [left,right]=InMemoryTransport.createLinkedPair();
+const raw=(name,args={})=>client.callTool({name,arguments:args});
+const call=async(name,args={})=>{const r=await raw(name,args);assert.ok(!r.isError,JSON.stringify(r.content));return r;};
 try{
  await server.connect(right);await client.connect(left);
- const directory=(await call('list_collections')).structuredContent.collections;
- assert.ok(directory.find(c=>c.collection==='pose').filters.find(f=>f.field==='category').values.some(v=>v.value==='可爱'&&v.count===1));
- const filters=(await call('get_filters',{collection:'pose',field:'category'})).structuredContent;
- assert.equal(filters.count,3);assert.ok(filters.facets[0].values.some(v=>v.value==='可爱'));
- assert.equal(reads,0,'directory discovery does not load images');
- const search=(await call('search_references',{query:'帮我看看有哪些可爱的姿势'})).structuredContent;
- assert.equal(search.items[0].id,'cute-pose');assert.equal(search.total,2);assert.equal(reads,0);
- assert.deepEqual((await call('search_references',{collection:'pose',query:'kawaii',filters:{category:['可爱']}})).structuredContent.items.map(i=>i.id),['cute-pose']);
- assert.equal((await call('search_references',{collection:'pose',source:'private',filters:{tags:['可爱']}})).structuredContent.items[0].id,'private');
- assert.equal((await call('get_filters',{collection:'pose',field:'category',source:'private'})).structuredContent.facets[0].values[0].value,'坐姿');
- const sheet=await call('browse_references',{query:'可爱',collection:'pose'});assert.equal(sheet.structuredContent.items.length,2);assert.equal(sheet.structuredContent.imageFailures[0].number,2);
- const block=sheet.content.find(c=>c.type==='image');assert.ok(block);assert.equal((await sharp(Buffer.from(block.data,'base64')).metadata()).width,640);
- assert.deepEqual(sheet.structuredContent.items.map(i=>i.number),[1,2]);
- const page=(await call('search_references',{collection:'pose',query:'',limit:1,offset:1})).structuredContent;assert.equal(page.nextOffset,2);
- const none=(await call('browse_references',{collection:'portrait',query:'可爱'}));assert.equal(none.structuredContent.total,0);assert.ok(none.structuredContent.notes.some(n=>n.includes('没有统一')));assert.ok(none.structuredContent.availableFilters.length);assert.ok(none.content.every(c=>c.type==='text'));
- const unknown=await client.callTool({name:'posewear_search_references',arguments:{filters:{invented:['x']}}});assert.equal(unknown.isError,true);
- console.log('PASS directory/facet discovery, Chinese request parsing, aliases, exact filters, private tags, no-result guidance, numbered contact sheet and failed-cell mapping.');
+ const tools=(await client.listTools()).tools;assert.equal(tools.length,5);assert.ok(tools.every(t=>t.description.length>100));
+ assert.deepEqual((await call('get_catalog')).structuredContent.groups.map(g=>g.name),['姿态','人物造型','服饰','环境与物件']);
+ const lib=(await call('get_library',{library:'pose'})).structuredContent;
+ assert.deepEqual(lib.filters.map(f=>f.field),['series','category','angle','tags']);
+ assert.equal(lib.filters.find(f=>f.field==='category').values.find(v=>v.value==='可爱').count,1);
+ const dependent=(await call('get_library',{library:'pose',filters:{series:['上半身']},field:'category'})).structuredContent;
+ assert.deepEqual(dependent.filters[0].values,[{value:'可爱',count:1}]);
+ const p002=(await call('list_materials',{library:'pose',number:'P002'})).structuredContent;
+ assert.equal(p002.total,2);assert.equal(p002.number_ambiguous,true);assert.ok(p002.items.every(i=>i.number==='P002'));
+ const upper=(await call('list_materials',{library:'pose',number:'P002',filters:{series:['上半身']}})).structuredContent;
+ assert.equal(upper.total,1);assert.equal(upper.items[0].material_id,'upper80v2_P002');
+ assert.equal((await call('list_materials',{library:'pose',source:'private',filters:{tags:['可爱']}})).structuredContent.items[0].material_id,'private');
+ for(const [name,input,code] of [
+  ['list_materials',{number:'P002'},null],['list_materials',{library:'pose',filters:{color:['黑']}},'UNSUPPORTED_FILTER'],
+  ['list_materials',{library:'pose',filters:{category:['不存在']}},'INVALID_FILTER_VALUE'],
+  ['get_material',{library:'pose',material_id:'P002'},'MATERIAL_NOT_FOUND'],
+  ['view_images',{items:[{library:'pose',material_id:'full_single_P002',view_id:'1'}]},'INVALID_VIEW'],
+ ]){const r=await raw(name,input);assert.equal(r.isError,true);if(code)assert.equal(JSON.parse(r.content[0].text).code,code);}
+ const first=(await call('list_materials',{library:'pose',page_size:1})).structuredContent;
+ const next=(await call('list_materials',{library:'pose',page_size:1,cursor:first.next_cursor})).structuredContent;
+ assert.notEqual(first.items[0].material_id,next.items[0].material_id);
+ const wrong=await raw('list_materials',{library:'depth',page_size:1,cursor:first.next_cursor});assert.equal(JSON.parse(wrong.content[0].text).code,'INVALID_CURSOR');
+ const detail=(await call('get_material',{library:'depth',material_id:'full_single_P002'})).structuredContent;assert.equal(detail.views.find(v=>v.view_id==='side').url,'https://images.example/depth-side.jpg');
+ const hair=(await call('get_material',{library:'hair',material_id:'H001'})).structuredContent;assert.ok(hair.views.every(v=>v.kind==='variant'));assert.notEqual(hair.views[0].view_id,hair.views[1].view_id);
+ assert.equal(reads,0,'directory/list/details never download pictures');
+ const sheet=await call('view_images',{items:[{library:'pose',material_id:'full_single_P002',view_id:'side'},{library:'depth',material_id:'full_single_P002',view_id:'side'},{library:'pose',material_id:'private'}]});
+ assert.deepEqual(selected,['https://images.example/side.jpg','https://images.example/depth-side.jpg','https://images.example/private.jpg']);
+ assert.deepEqual(sheet.structuredContent.items.map(x=>x.number),[1,2,3]);assert.equal(sheet.structuredContent.image_failures[0].number,3);
+ const block=sheet.content.find(x=>x.type==='image');assert.equal((await sharp(Buffer.from(block.data,'base64')).metadata()).width,960);
+ const defaultView=(await call('view_images',{items:[{library:'pose',material_id:'upper80v2_P002'}]})).structuredContent.items[0];assert.equal(defaultView.view_id,'front');assert.equal(defaultView.used_default_view,true);
+ const missing=await raw('view_images',{items:[{library:'pose',material_id:'hidden'}]});assert.equal(missing.isError,true);
+ console.log('PASS exact five-tool workflow: hierarchy, required library, scoped facets, repeated numbers, unique identity, cursors, semantic views/variants, image mapping and visibility.');
 }finally{await client.close();await server.close();}
-// Verify the motivating example against real published metadata, not only fixtures.
-const real={};for(const [type,{file}] of Object.entries(collections))try{real[type]=JSON.parse(await fs.readFile(new URL('../catalog-snapshot/'+file+'.json',import.meta.url),'utf8'));}catch{}
-if(real.pose){const result=await queryCatalog({items:async t=>real[t]||[],query:'帮我看看有哪些可爱的姿势',filters:{},limit:6});assert.ok(result.total>=20);assert.ok(result.page.every(r=>r.item.cat==='可爱'));console.log('PASS actual catalog: natural-language cute poses ->',result.total,'matching records.');}
+const real={};for(const [id,{file}]of Object.entries(collections))try{real[id]=JSON.parse(await fs.readFile(new URL('../catalog-snapshot/'+file+'.json',import.meta.url),'utf8'));}catch{}
+if(real.pose){
+ const all=listLibrary('pose',real.pose,{number:'P002'});assert.equal(all.total,4);assert.equal(all.number_ambiguous,true);
+ const safe=listLibrary('pose',real.pose.filter(i=>!i.a),{number:'P002'});assert.equal(safe.total,2);
+ const cute=listLibrary('pose',real.pose,{filters:{series:['上半身'],category:['可爱']}});assert.equal(cute.total,25);
+ assert.deepEqual(materialViews('pose',real.pose.find(i=>i.id==='full_sexy_P018')).map(v=>v.view_id),['front','high','side','oblique']);
+ const pose=materialViews('pose',real.pose.find(i=>i.id==='full_single_P002')).find(v=>v.view_id==='high');
+ const depth=materialViews('depth',real.depth.find(i=>i.id==='full_single_P002')).find(v=>v.view_id==='high');assert.notEqual(pose.index,depth.index);
+ console.log('PASS actual catalogs: P002 four series / two visible, 25 cute upper-body poses, missing low view and differing pose/depth order.');
+}

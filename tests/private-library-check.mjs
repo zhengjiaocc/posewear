@@ -22,7 +22,7 @@ try {
     assert.equal(rotate.status,200);const newToken=(await rotate.json()).token;
     assert.equal((await request('/mcp',{method:'POST',headers:{authorization:'Bearer '+process.env.MCP_TOKEN}})).status,401);
     const next=new Client({name:'rotated-token-check',version:'1'});
-    try{await next.connect(new StreamableHTTPClientTransport(new URL('/mcp',base),{requestInit:{headers:{authorization:'Bearer '+newToken}}}));assert.equal((await next.listTools()).tools.length,7);}finally{await next.close();}
+    try{await next.connect(new StreamableHTTPClientTransport(new URL('/mcp',base),{requestInit:{headers:{authorization:'Bearer '+newToken}}}));assert.equal((await next.listTools()).tools.length,5);}finally{await next.close();}
     const change=await admin('password',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({oldPassword:process.env.ADMIN_PASSWORD,password:process.env.ADMIN_PASSWORD+'-changed'})});
     assert.equal(change.status,200);assert.equal((await admin('me')).status,401);
     const wrongLogin=await request('/api/admin/login',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({username:'admin',password:process.env.ADMIN_PASSWORD})});assert.equal(wrongLogin.status,401);
@@ -41,14 +41,14 @@ try {
     assert.equal((await request(path)).status,401);
     const photo=await request(path,{headers:{cookie}});assert.equal(photo.status,200);assert.equal(photo.headers.get('content-type'),'image/webp');
     const metadata=await sharp(Buffer.from(await photo.arrayBuffer())).metadata();assert.ok(!metadata.exif);
-    const search=await client.callTool({name:'posewear_search_references',arguments:{query:'private-regression-persist',collection:'portrait'}});assert.equal(search.structuredContent.items[0].id,record.id);
-    const image=await client.callTool({name:'posewear_get_reference',arguments:{collection:'portrait',id:record.id,angle:1}});assert.ok(!image.isError);
-    const seen=await client.callTool({name:'posewear_view_image',arguments:{collection:'portrait',id:record.id,angle:1}});
+    const search=await client.callTool({name:'list_materials',arguments:{keyword:'private-regression-persist',library:'portrait',source:'private'}});assert.equal(search.structuredContent.items[0].material_id,record.id);
+    const image=await client.callTool({name:'get_material',arguments:{library:'portrait',material_id:record.id}});assert.ok(!image.isError);
+    const seen=await client.callTool({name:'view_images',arguments:{items:[{library:'portrait',material_id:record.id,view_id:image.structuredContent.views[1].view_id}]}});
     assert.ok(!seen.isError,JSON.stringify(seen.content));
     const block=seen.content.find(x=>x.type==='image');assert.equal(block.mimeType,'image/jpeg');
     const decoded=await sharp(Buffer.from(block.data,'base64')).metadata();assert.equal(decoded.width,40);assert.equal(decoded.height,50);
     assert.ok(search.content.every(x=>x.type==='text'),'search stays text only');
-    const signed=new URL(image.structuredContent.image.url);assert.ok(signed.searchParams.get('sig'));
+    const signed=new URL(image.structuredContent.views[1].url);assert.ok(signed.searchParams.get('sig'));
     const publicPath=signed.pathname+signed.search;
     assert.equal((await request(publicPath)).status,200);
     signed.searchParams.set('expires','1');assert.equal((await request(signed.pathname+signed.search)).status,401);

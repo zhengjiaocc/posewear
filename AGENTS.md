@@ -8,9 +8,9 @@
 
 当前为单管理员私人部署：不开放注册。网页 Cookie 登录，HTTP MCP 必须统一 Bearer Token，任何公共素材也不匿名开放。SQLite 和重编码的 WebP 图片位于 DATA_DIR，部署挂载 /opt/posewear/data:/data，镜像仍只读。初次 ADMIN_PASSWORD/MCP_TOKEN 只用于初始化，之后以数据库为准；Token 只存哈希，管理页确认密码后可重置。MCP 返回私人图片 15 分钟签名链接，Token 重置会使旧链接失效。不要公开初始凭据或删除数据目录。上线前检查匿名拒绝、会话/Token、上传/编辑/删除、签名与重启持久化。
 
-HTTP MCP 共 7 个工具。模型选图优先 browse_references（用户原话或结构化筛选→最多6张编号拼图）；目录发现用 list_collections / get_filters（真实分类/tag/属性与数量）。search 仅文字，get_reference 完整属性与链接，view_image 单图，compose_brief 组合提示词。搜索规则见 mcp/catalog-query.mjs，词组同义归一不代表视觉标注，无结果明确提示真实可用值，禁止静默放宽。拼图每格编号映射稳定collection/id/angle，失败格不更换。tests/catalog-workflow-check.mjs 覆盖真实25条可爱姿势和候选流程。
+HTTP MCP 只暴露5个工具：get_catalog（4大类/12库）、get_library（库内真实筛选值）、list_materials（必须选库、精确展示编号或属性筛选）、get_material（库+唯一ID的详情与所有views）、view_images（单图/最多6项拼图）。禁止增加跨库默认或旧工具别名，禁止数组角度索引。实现规则位于 mcp/library-model.mjs；展示编号可重复，完整身份是library+material_id。角度与颜色等variant分开，view_id来自实际数据，缺图不伪造。描述和schema必须有清晰参数来源与调用示例。无结果不放宽；无效字段和值给修正；cursor绑定查询条件及数据。
 
-posewear_view_image 按 collection/id/angle 返回标准 image 内容块，不接受任意 URL。看图使用 mcp/image-preview.mjs，私人素材直接读取本地存储，外链素材经 publicFetch 验证并固定公网 DNS，拒绝重定向，下载最多 12MB/20秒，解码最多 4000万像素，转为最长边1600px、最多1MB的 JPEG。候选图优先缩略图，768px/8秒后拼接。不可将 Token 转发到图片源站。图片不缓存或写盘。tests/image-preview-check.mjs 和私人素材回归验证图片字节可解码及视角、鉴权边界。
+view_images 默认768px，high单图1600px，图片通过标准image内容返回；多图保留编号映射和失败格，不自动替换。mcp/image-preview.mjs 对外链固定公网DNS、拒绝重定向，限制12MB/20秒/4000万像素，JPEG输出≤1MB；缩略拼图单源8秒。不转发Token到源站，不持久保存预览。private-store本地读图。tests/catalog-workflow-check.mjs覆盖真实P002重复、pose/depth顺序不同、缺少仰拍及发型颜色变体；HTTP、私人上传和单图回归同样使用五工具。
 
 ## 项目速览
 

@@ -7,34 +7,25 @@ const auth={authorization:'Bearer '+process.env.MCP_TOKEN};
 const options={requestInit:{headers:auth}};
 const client = new Client({name:'posewear-http-check',version:'1.0.0'});
 async function call(name,args={}) {
-  const result=await client.callTool({name:'posewear_'+name,arguments:args});
+  const result=await client.callTool({name,arguments:args});
   assert.ok(!result.isError,JSON.stringify(result.content));
   return result.structuredContent;
 }
 try {
   await client.connect(new StreamableHTTPClientTransport(endpoint,options));
   const names=(await client.listTools()).tools.map(t=>t.name).sort();
-  assert.deepEqual(names,['posewear_browse_references','posewear_compose_brief','posewear_get_filters','posewear_get_reference','posewear_list_collections','posewear_search_references','posewear_view_image']);
-  const {collections}=await call('list_collections');
-  assert.equal(collections.length,12);
-  assert.ok(collections.every(c=>c.count>0));
-  const found=await call('search_references',{collection:'pose',query:'坐姿',limit:2});
-  assert.ok(found.items.length>0);
-  assert.ok(found.total>found.items.length);
-  const pick={collection:'pose',id:found.items[0].id,angle:0};
-  const reference=await call('get_reference',{...pick,language:'zh'});
-  assert.ok(reference.prompt);
-  assert.ok(reference.image.url.startsWith('https://'));
-  assert.equal(new URL(reference.page).origin,process.env.EXPECT_SITE||'https://yizi.zhengjiao.cc');
-  const composed=await call('compose_brief',{references:[pick],language:'en',prompt:'Preserve the pose.'});
-  assert.match(composed.brief,/Preserve the pose/);
-  assert.equal(composed.references[0].url,reference.image.url);
-  const invalid=await client.callTool({name:'posewear_get_reference',arguments:{...pick,angle:99999}});
-  assert.equal(invalid.isError,true);
+  assert.deepEqual(names,['get_catalog','get_library','get_material','list_materials','view_images']);
+  const catalog=await call('get_catalog',{});assert.equal(catalog.groups.length,4);assert.equal(catalog.groups.flatMap(g=>g.libraries).length,12);
+  const library=await call('get_library',{library:'pose'});assert.ok(library.filters.find(f=>f.field==='series'));assert.ok(library.filters.find(f=>f.field==='category').values.some(v=>v.value==='可爱'));
+  const found=await call('list_materials',{library:'pose',filters:{category:['可爱']},page_size:2});assert.ok(found.total>2);
+  const material=await call('get_material',{library:'pose',material_id:found.items[0].material_id});assert.ok(material.views.some(v=>v.view_id==='front'));assert.ok(material.description.zh);
+  const ambiguous=await call('list_materials',{library:'pose',number:'P002'});assert.equal(ambiguous.number_ambiguous,true);assert.ok(ambiguous.items.some(i=>i.material_id==='upper80v2_P002'));
+  const invalid=await client.callTool({name:'list_materials',arguments:{library:'pose',filters:{color:['黑']}}});assert.equal(invalid.isError,true);
+  const missing=await client.callTool({name:'get_material',arguments:{library:'pose',material_id:'P002'}});assert.equal(missing.isError,true);
   const other=new Client({name:'independent-client',version:'1'});
   try {
     await other.connect(new StreamableHTTPClientTransport(endpoint,options));
-    assert.equal((await other.listTools()).tools.length,7);
+    assert.equal((await other.listTools()).tools.length,5);
   } finally {await other.close();}
   assert.equal((await fetch(endpoint,{method:'OPTIONS',headers:{origin}})).status,204);
   assert.equal((await fetch(endpoint,{method:'POST',headers:{origin:'https://untrusted.example','content-type':'application/json'},body:'{}'})).status,403);
@@ -45,5 +36,5 @@ try {
   assert.equal(bad.status,400);
   const large=await fetch(endpoint,{method:'POST',headers:{...auth,'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({data:'x'.repeat(70000)})});
   assert.equal(large.status,413);
-  console.log('PASS MCP Streamable HTTP: initialization, 7 tools, 12 libraries, search, views, briefs, independent clients and request limits.');
+  console.log('PASS MCP Streamable HTTP: initialization, 5 tools, 12 libraries, scoped filters, display numbers, stable views, independent clients and request limits.');
 } finally {await client.close();}

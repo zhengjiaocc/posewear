@@ -18,7 +18,7 @@ GitHub Secrets：`ALIYUN_REGISTRY_USER`、`ALIYUN_REGISTRY_PASSWORD`、`DEPLOY_S
 
 Node 运行层适配上游 Pages 生图代理，同源检查与限流保留；在连接时验证并固定 DNS 结果，阻止内网目标。不会把香港服务器本机引擎开放到公网。用户需自行填写生图服务商密钥。
 
-远程 MCP：`https://yizi.zhengjiao.cc/mcp`，Streamable HTTP，全部请求必须提供统一管理员 Bearer Token。共7个工具：列库（含分类概览）、get_filters 分类/tag发现、结构化搜索、browse_references 候选拼图、素材详情、单图查看、组合提示词。选图优先一次返回6个编号候选，再按稳定ID看图和获取链接。无结果提供可用筛选值，不编造风格标签。单图最长边1600px、不超过1MB，候选缩略图最长边768px，私人图直接从存储读取。原有私人图片链接有效期15分钟。
+远程 MCP：`https://yizi.zhengjiao.cc/mcp`，Streamable HTTP，全部请求统一管理员 Bearer Token。仅5个工具：get_catalog、get_library、list_materials、get_material、view_images。先选库再查询；展示编号精确查询可有多条，library+material_id唯一定位，view_id用实际视角/变体ID而非数组索引。列表/详情文字，看图工具单张或6张拼图；默认768px，high单图1600px，输出最多1MB。私人链接有效期15分钟，原Token保持。详见 mcp/README.md。
 
 网页地址默认跳转 /login，账号 admin，不开放注册。首次部署自动生成密码和 Token，仅 root 可读取 `/opt/posewear/initial-credentials.txt`。后续可在管理页修改密码、重置 Token，不会读取环境变量覆盖数据库中的新凭据。
 

@@ -1,16 +1,7 @@
-# PoseWear MCP
+# 私人素材库 MCP · 五工具接口
 
-Agent 可以从图库中选人物、姿势、服装与环境，取得指定视角的图片直链，再把它们组合成一段可转发的生图提示词。
-
-## 接入
-
-### 远程 HTTP（已部署）
-
-地址：**https://yizi.zhengjiao.cc/mcp**
-
-传输类型选 **Streamable HTTP**。所有调用均要求管理员 Token，不提供匿名访问或注册。网页以管理员密码登录，在“管理”中确认密码后重置 Token；新 Token 仅显示一次，旧 Token 立即失效。
-
-支持 URL 配置的 MCP 客户端可使用：
+远程地址：**https://yizi.zhengjiao.cc/mcp** ，传输类型 **Streamable HTTP**。
+所有调用均需要 `Authorization: Bearer 管理员Token`。网页管理中可重置 Token，不开放注册。原七个工具已经整体替换，客户端必须重新连接或刷新工具列表。
 
 ```json
 {
@@ -23,68 +14,28 @@ Agent 可以从图库中选人物、姿势、服装与环境，取得指定视�
 }
 ```
 
-HTTP 服务与网页共用容器及端口，每次请求独立校验 Token。未授权请求返回 401；认证后的 GET 返回 405 是正常行为，应由 MCP 客户端发送 POST。读取镜像内目录及管理员自建素材。私人图片链接有效期 15 分钟，允许模型临时读取，Token 重置后旧链接失效。上游素材图片仍使用原站链接。上传通过网页登录操作，MCP 保持只读。
+## 调用顺序
 
-### 本地 stdio（保留）
+1. `get_catalog({})`：查看“大类 → 素材库”目录。大类包括姿态、人物造型、服饰、环境与物件。每库返回 library ID、名称、条目数、自建数；不把分类/tag混入目录。
+2. `get_library({"library":"pose"})`：查看姿势库真实的 series（系列）、category（分类）、angle（角度）和 tags 值与数量。每库仅有适用字段；服装为分类/颜色/单品，人像为类型/发长/发型，表情为情绪/强度，发型还可选图片变体。传入 filters 可查看其他已选条件下兼容的值。标签过多用 field、values_query、values_offset、values_limit 分页。
+3. `list_materials({"library":"pose","filters":{"series":["上半身"],"category":["可爱"]}})`：在已经选定的库内筛选条目。字段间 AND，数组内 OR。keyword 仅为补充关键词，number 是展示编号精确查询，source 为 all/builtin/private。默认返回6条文字，不自动下载图片。翻页复制 next_cursor，并保持原条件及 page_size 不变。
+4. `get_material({"library":"pose","material_id":"upper80v2_P002"})`：查唯一条目的完整描述、属性与每个图片变体的 view_id、名称、类型、链接、默认图和详情页。URL 不代表模型已经看到图片。
+5. `view_images({"items":[{"library":"pose","material_id":"upper80v2_P002","view_id":"side"}]})`：唯一返回图片内容块的工具。一项为单张预览，2–6项为编号拼图；可对同一素材传多个 view_id。默认 detail=preview 最长边768px，detail=high 单图最长边1600px。多项仍是缩略拼图，细节需要再单独查看。返回实际选择及失败编号。
 
-在仓库根目录执行：
+所有工具的 schema 都说明参数来源和示例，不支持猜库或跨库搜索。库选择在每次请求中显式传入，不依赖服务端对话状态。已知用户说“姿势图”可直接选 pose；只有 P002 且无上下文时先确认素材库。
 
-```sh
-npm ci
-codex mcp add posewear -- node "$PWD/mcp/server.mjs"
-```
+## 编号、唯一 ID 与图片变体
 
-MCP 客户端刷新后会发现七个工具。选图优先使用 `posewear_browse_references`，一次返回候选说明和编号拼图；看细节再调用 `posewear_view_image`。
+- 一条素材是一套动作或一个参考对象，下面有若干张图片。
+- **library + material_id 唯一定位**。不同库可能有相同 material_id。
+- **number 是展示编号，允许重复**。姿势 P002 在四个系列中重复，受当前成人可见设置影响，默认可见其中两条。`list_materials({"library":"pose","number":"P002"})` 会报告 number_ambiguous 并列出候选，不能取第一条作为唯一答案。已知系列时加 filters.series。
+- view_id 使用每条结果的 views，不使用数组索引。常见角度 front/high/low/side/oblique/back/eye；不同库原数组顺序不同，缺图不伪造。
+- 发型“棕发/黑发”等属于 variant，使用返回的 variant ID，不冒充角度。无多图的素材只有 default 图片。
+- 未指定 view_id 时优先正面，否则使用首张，并明确报告实际 view_id 和 used_default_view。
+- 错误字段或值会返回修正建议；分页条件改变需重新查询；未匹配时不跨库、不静默放宽。
 
-其他支持 stdio 的 MCP 客户端可以使用以下配置。将路径替换为实际仓库的绝对路径：
+## 图片与隐私
 
-```json
-{
-  "mcpServers": {
-    "posewear": {
-      "command": "node",
-      "args": ["/absolute/path/to/posewear/mcp/server.mjs"]
-    }
-  }
-}
-```
+所有工具只读。上传、修改和删除通过管理员网页登录。私人图片的 get_material 链接15分钟有效，Token重置后失效；view_images 直接从私人存储读取，不把管理员Token发往图片源站。内置图使用原站链接，CharaDB保持热链。单图输出 JPEG 最多1MB，外链下载最多12MB并受超时、地址校验约束；不缓存或存盘。模型与客户端必须支持 MCP image 内容块才能理解画面。未看图不能断言视觉风格。
 
-默认使用 PoseWear 已发布的公开目录，安装后可直接启用。本地开发时，在客户端环境中设置 `POSEWEAR_CATALOG_URL=http://127.0.0.1:8787/` 即可读取 `npm start` 的预览，也可填写自托管站点。分享的图片地址使用该站声明的 canonical URL 与素材域名；自托管时应正确设置构建参数 `POSEWEAR_SITE` 和 `POSEWEAR_ASSET_HOST`。目录在进程内缓存，重启 MCP 服务即可重新读取发布版本。默认隐藏标为成人向的素材；部署者可主动设置 `POSEWEAR_ALLOW_ADULT=1` 以包含这些条目。
-
-## 从搜索到参考图
-
-| 工具 | 用法 |
-| --- | --- |
-| `posewear_list_collections` | 返回十二个库的 ID、中英日名称和可见条数。 |
-| `posewear_get_filters` | 返回指定库真实存在的分类、系列、tag、视角、发长、情绪等属性值与数量，可分页和按词过滤。 |
-| `posewear_browse_references` | 按用户原话或结构化筛选返回最多 6 个候选及一张编号拼图，模型选图首选。 |
-| `posewear_search_references` | 按库、关键词检索。返回条目 ID、可用角度数及分页位置 `nextOffset`。 |
-| `posewear_get_reference` | 按库、条目 ID 和角度返回直链、提示词和图库详情页。 |
-| `posewear_view_image` | 按库、条目 ID 和角度读取单张图，返回标准 MCP 图片内容块，让视觉模型直接查看画面。支持自建私人素材。 |
-| `posewear_compose_brief` | 按传入顺序生成提示词与参考图清单，`prompt` 可指定自己的文案。 |
-
-推荐调用流程：
-
-1. 已知目标直接 `browse_references({"query":"帮我看看有哪些可爱的姿势"})`，返回编号拼图与稳定的 collection/id/angle。模糊风格来自文字/标签匹配，拼图用于视觉确认。
-2. 不知道库里有什么时用 `list_collections` 看分类概览，或 `get_filters({"collection":"pose","field":"category"})` 获取完整真实值。
-3. 精确条件示例：`browse_references({"collection":"pose","filters":{"category":["可爱"],"angle":["侧面"]}})`。字段间 AND，同一字段数组内 OR；支持 `source:"private"` 只找管理员自建素材。
-4. 候选编号仅对应当次拼图。选中后传返回的 collection/id/angle 给 view_image 看大图，或 get_reference 取描述、完整属性和链接，再 compose_brief。
-
-搜索/浏览有 nextOffset 可翻页，不需要重新猜关键词。无结果时返回 notes 和真实 availableFilters，不会静默放宽筛选或编造标签。例如人像没有统一“可爱”标注时会说明，可移除风格条件看拼图判断。tags 来自原始 kw/上传标签，颜色和单品仅由目录明确包含的关键词派生。普通搜索仍仅返回文字。
-
-候选拼图优先读取缩略图，每格仅显示编号，文字结果映射编号和稳定 ID；一次最多 6 格、最多两路并发、每个源最多 8 秒。读取失败保留原编号并报告 imageFailures，不会偷换候选。
-
-例如，先查找 `collection="pose"` 下的站姿并获取所有角度，再将其中一个角度与选好的服装一起传给 `posewear_compose_brief`：
-
-```json
-{
-  "references": [
-    {"collection":"pose","id":"full_single_P001","angle":1},
-    {"collection":"costume","id":"SPR-0001"}
-  ],
-  "language":"zh",
-  "prompt":"按第一张图的姿势与机位，穿第二张图的服装。"
-}
-```
-
-先搜索，再对选中的素材调用 `posewear_view_image` 查看画面，最后获取链接或组合 brief。搜索和详情仅返回文字；看图工具返回文字与 `{type:"image", mimeType:"image/jpeg", data:"<base64>"}`，一次一张，最长边 1600px、输出不超过 1MB。客户端必须支持 MCP 图片内容转交给视觉模型。私人图片从本地存储读取，外链图按需读取、不持久保存，读取失败返回工具错误，不把链接冒充图片内容。CharaDB 仍保留原站链接。
+本地 stdio 入口 `node /absolute/path/mcp/server.mjs` 保留，用于读取上游公开目录或环境变量 POSEWEAR_CATALOG_URL 指定的目录，不会自动获得服务器私人数据。HTTP 接口统一鉴权，GET 401/405不是网页故障。

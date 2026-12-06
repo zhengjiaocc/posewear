@@ -38,40 +38,31 @@ const client = new Client({name:'posewear-smoke',version:'1'});
 const transport = new StdioClientTransport({command:process.execPath,args:[script],
   env:{POSEWEAR_CATALOG_URL:'http://127.0.0.1:'+web.address().port+'/'}});
 async function call(name,args) {
-  const response = await client.callTool({name:'posewear_'+name,arguments:args});
+  const response = await client.callTool({name,arguments:args});
   assert(!response.isError,JSON.stringify(response.content));
   return response.structuredContent;
 }
 try {
   await client.connect(transport);
-  assert.equal((await client.listTools()).tools.length,7);
-  const {collections:list} = await call('list_collections',{});
-  assert.equal(list.length,12);
-  assert.equal(list.find(item => item.collection === 'costume').count,3);
-  assert.equal(list.find(item => item.collection === 'depth').count,0);
-  const found = await call('search_references',{query:'blue jacket',collection:'costume',limit:1});
-  assert.equal(found.items[0].id,'look-one');
-  assert.equal((await call('search_references',{query:'coat',limit:1})).items[0].id,'outerwear');
-  const page2 = await call('search_references',{query:'',limit:1,offset:1});
-  assert.equal(page2.nextOffset,2);
-  assert.equal((await call('search_references',{query:'hidden-only'})).total,0);
-  const side = {collection:'pose',id:'standing',angle:1};
-  const pose = await call('get_reference',{...side,language:'en'});
-  assert.equal(pose.angles[1].en,'side');
-  assert.equal(pose.image.url,site+'p/i/side.webp');
-  assert.match(pose.prompt,/side/);
+  assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),['get_catalog','get_library','get_material','list_materials','view_images']);
+  const directory=await call('get_catalog',{});
+  assert.equal(directory.groups.length,4);
+  assert.equal(directory.groups.flatMap(g=>g.libraries).length,12);
+  assert.equal(directory.groups.flatMap(g=>g.libraries).find(l=>l.library==='costume').count,3);
+  const found=await call('list_materials',{library:'costume',keyword:'blue jacket',page_size:1});
+  assert.equal(found.items[0].material_id,'look-one');
+  assert.equal((await call('list_materials',{library:'costume',keyword:'hidden-only'})).total,0);
+  const pose=await call('get_material',{library:'pose',material_id:'standing'});
+  assert.equal(pose.views.find(v=>v.view_id==='side').url,site+'p/i/side.webp');
   assert.equal(pose.page,site+'#pose/standing');
-  const input = [side,{collection:'costume',id:'look-one'},{collection:'hair',id:'H001'},{collection:'prop',id:'lute'}];
-  const handoff = await call('compose_brief',{references:input,prompt:'Keep this composition.',language:'en'});
-  assert.deepEqual(handoff.references.map(image => image.url),[
-    site+'p/i/side.webp',site+'c/m/coat.webp','https://charadb-2fi.pages.dev/img/H001.jpg',media+'o/t/lute.webp']);
-  assert.match(handoff.brief,/^Keep this composition\.\n\nReference images/);
-  for (const image of handoff.references) assert(handoff.brief.includes(image.url));
-  for (const input of [{...side,angle:8},{collection:'costume',id:'hidden-only'}]) {
-    const response = await client.callTool({name:'posewear_get_reference',arguments:input});
-    assert.equal(response.isError,true);
-  }
-  console.log('PASS MCP stdio discovery, scoped search, pagination, views, source links and mixed briefs');
+  const hair=await call('get_material',{library:'hair',material_id:'H001'});
+  assert.equal(hair.views[0].kind,'variant');
+  assert.equal(hair.views[0].url,'https://charadb-2fi.pages.dev/img/H001.jpg');
+  const prop=await call('get_material',{library:'prop',material_id:'lute'});
+  assert.equal(prop.views[0].url,media+'o/t/lute.webp');
+  const denied=await client.callTool({name:'get_material',arguments:{library:'costume',material_id:'hidden-only'}});assert.equal(denied.isError,true);
+  const noLibrary=await client.callTool({name:'list_materials',arguments:{number:'P002'}});assert.equal(noLibrary.isError,true);
+  console.log('PASS five-tool stdio discovery, required library, exact identity, actual views and source URLs.');
 } finally {
   await client.close();
   await new Promise(resolve => web.close(resolve));

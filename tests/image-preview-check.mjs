@@ -15,16 +15,16 @@ const client=new Client({name:'image-result-test',version:'1'});
 const [left,right]=InMemoryTransport.createLinkedPair();
 try {
   await server.connect(right);await client.connect(left);
-  assert.equal((await client.listTools()).tools.length,7);
-  const search=await client.callTool({name:'posewear_search_references',arguments:{collection:'portrait',query:'Test'}});
+  assert.equal((await client.listTools()).tools.length,5);
+  const search=await client.callTool({name:'list_materials',arguments:{library:'portrait',keyword:'Test'}});
   assert.ok(search.content.every(x=>x.type==='text'));
-  const result=await client.callTool({name:'posewear_view_image',arguments:{collection:'portrait',id:'test-person',angle:1}});
+  const result=await client.callTool({name:'view_images',arguments:{items:[{library:'portrait',material_id:'test-person',view_id:'side'}],detail:'high'}});
   assert.ok(!result.isError,JSON.stringify(result.content));
   const block=result.content.find(x=>x.type==='image');assert.ok(block);assert.equal(block.mimeType,'image/jpeg');
   const bytes=Buffer.from(block.data,'base64');const metadata=await sharp(bytes).metadata();assert.equal(metadata.format,'jpeg');assert.equal(metadata.width,1600);assert.ok(metadata.height<=1600);assert.ok(bytes.length<=1024*1024);
-  assert.equal(JSON.parse(result.content[0].text).angle,1);
-  for(const args of [{id:'test-person',angle:99},{id:'missing',angle:0},{id:'hidden-person',angle:0}]){
-    const failed=await client.callTool({name:'posewear_view_image',arguments:{collection:'portrait',...args}});assert.equal(failed.isError,true);
+  assert.equal(JSON.parse(result.content[0].text).items[0].view_id,'side');
+  for(const args of [{material_id:'test-person',view_id:'missing'},{material_id:'missing'},{material_id:'hidden-person'}]){
+    const failed=await client.callTool({name:'view_images',arguments:{items:[{library:'portrait',...args}]}});assert.equal(failed.isError,true);
   }
   const privateUrl='https://gallery.example/media/'+'a'.repeat(32)+'.webp';let localReads=0;
   const local=createPreviewReader({site:'https://gallery.example',privateStore:{media:async url=>{assert.equal(url.pathname,new URL(privateUrl).pathname);localReads++;return input;}},fetchImage:()=>{throw Error('Private pictures must not be fetched over HTTP');}});
