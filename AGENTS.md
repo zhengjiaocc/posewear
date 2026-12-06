@@ -8,6 +8,8 @@
 
 当前为单管理员私人部署：不开放注册。网页 Cookie 登录，HTTP MCP 必须统一 Bearer Token，任何公共素材也不匿名开放。SQLite 和重编码的 WebP 图片位于 DATA_DIR，部署挂载 /opt/posewear/data:/data，镜像仍只读。初次 ADMIN_PASSWORD/MCP_TOKEN 只用于初始化，之后以数据库为准；Token 只存哈希，管理页确认密码后可重置。MCP 返回私人图片 15 分钟签名链接，Token 重置会使旧链接失效。不要公开初始凭据或删除数据目录。上线前检查匿名拒绝、会话/Token、上传/编辑/删除、签名与重启持久化。
 
+HTTP MCP 共 5 个工具；posewear_view_image 按 collection/id/angle 返回标准 image 内容块，不接受任意 URL。搜索/详情仍保持文字。看图使用 mcp/image-preview.mjs，私人素材直接读取本地存储，外链素材经 publicFetch 验证并固定公网 DNS，拒绝重定向，下载最多 12MB/20秒，解码最多 4000万像素，转为最长边1600px、最多1MB的 JPEG。不可将 Token 转发到图片源站。图片不缓存或写盘。tests/image-preview-check.mjs 和私人素材回归验证图片字节可解码及视角、鉴权边界。
+
 ## 项目速览
 
 - 纯静态站：Python 构建 + 原生 JS（无框架、无打包器），部署在 Cloudflare Pages。

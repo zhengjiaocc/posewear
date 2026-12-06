@@ -44,7 +44,7 @@ async function call(name,args) {
 }
 try {
   await client.connect(transport);
-  assert.equal((await client.listTools()).tools.length,4);
+  assert.equal((await client.listTools()).tools.length,5);
   const {collections:list} = await call('list_collections',{});
   assert.equal(list.length,12);
   assert.equal(list.find(item => item.collection === 'costume').count,3);

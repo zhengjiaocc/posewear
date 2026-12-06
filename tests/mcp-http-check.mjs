@@ -14,7 +14,7 @@ async function call(name,args={}) {
 try {
   await client.connect(new StreamableHTTPClientTransport(endpoint,options));
   const names=(await client.listTools()).tools.map(t=>t.name).sort();
-  assert.deepEqual(names,['posewear_compose_brief','posewear_get_reference','posewear_list_collections','posewear_search_references']);
+  assert.deepEqual(names,['posewear_compose_brief','posewear_get_reference','posewear_list_collections','posewear_search_references','posewear_view_image']);
   const {collections}=await call('list_collections');
   assert.equal(collections.length,12);
   assert.ok(collections.every(c=>c.count>0));
@@ -34,7 +34,7 @@ try {
   const other=new Client({name:'independent-client',version:'1'});
   try {
     await other.connect(new StreamableHTTPClientTransport(endpoint,options));
-    assert.equal((await other.listTools()).tools.length,4);
+    assert.equal((await other.listTools()).tools.length,5);
   } finally {await other.close();}
   assert.equal((await fetch(endpoint,{method:'OPTIONS',headers:{origin}})).status,204);
   assert.equal((await fetch(endpoint,{method:'POST',headers:{origin:'https://untrusted.example','content-type':'application/json'},body:'{}'})).status,403);
@@ -45,5 +45,5 @@ try {
   assert.equal(bad.status,400);
   const large=await fetch(endpoint,{method:'POST',headers:{...auth,'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({data:'x'.repeat(70000)})});
   assert.equal(large.status,413);
-  console.log('PASS MCP Streamable HTTP: initialization, 4 tools, 12 libraries, search, views, briefs, independent clients and request limits.');
+  console.log('PASS MCP Streamable HTTP: initialization, 5 tools, 12 libraries, search, views, briefs, independent clients and request limits.');
 } finally {await client.close();}

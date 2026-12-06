@@ -3,10 +3,11 @@ import { z } from 'zod';
 import { collections } from '../scripts/catalog-source.mjs';
 import { createCatalogStore } from './catalog-store.mjs';
 import { reference, formatBrief } from '../src/references.js';
+import { createPreviewReader } from './image-preview.mjs';
 
-export function createReferenceServer({store=createCatalogStore(),showAdult=process.env.POSEWEAR_ALLOW_ADULT === '1',imageURL=url=>url}={}) {
+export function createReferenceServer({store=createCatalogStore(),showAdult=process.env.POSEWEAR_ALLOW_ADULT === '1',imageURL=url=>url,readImage=createPreviewReader()}={}) {
 const server = new McpServer({ name:'posewear', version:'1.0.0' }, {
-  instructions:'Find references by collection and ID. Use get_reference for available angles. The URL in a reference is a directly usable image.',
+  instructions:'Search references by collection and ID. get_reference returns text and links only. Call posewear_view_image for a selected reference and angle to actually see its image content, before making visual judgments. Search never embeds images.',
 });
 const collectionIds = Object.keys(collections);
 const collection = z.enum(collectionIds);
@@ -118,6 +119,18 @@ server.registerTool('posewear_compose_brief',{
   const description = prompt ?? resolved.map(({ref,prompt}) => ref.label+' — '+prompt).join('\n');
   const brief = formatBrief(description,images,language);
   return result({brief,references:images},brief);
+});
+
+server.registerTool('posewear_view_image',{
+  title:'查看素材图片',
+  description:'Load ONE selected catalog image and return a standard MCP image content block for visual inspection. Search first, then pass its collection, exact ID and zero-based angle. Supports administrator uploads. Returns a resized JPEG preview, not just a link. Requires a vision-capable model and MCP client supporting image results.',
+  inputSchema:pick.extend({language}),
+  annotations,
+}, async input=>{
+  const {item,angle,prompt,ref,page}=await resolvePick(input,input.language);
+  const preview=await readImage(ref);
+  const details={...summarize(input.collection,item),angle,prompt,page,width:preview.width,height:preview.height,mimeType:preview.mimeType};
+  return {content:[{type:'text',text:JSON.stringify(details)},{type:'image',mimeType:preview.mimeType,data:preview.data}]};
 });
 
 return server;

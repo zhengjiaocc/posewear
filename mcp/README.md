@@ -58,6 +58,7 @@ codex mcp add posewear -- node "$PWD/mcp/server.mjs"
 | `posewear_list_collections` | 返回十二个库的 ID、中英日名称和可见条数。 |
 | `posewear_search_references` | 按库、关键词检索。返回条目 ID、可用角度数及分页位置 `nextOffset`。 |
 | `posewear_get_reference` | 按库、条目 ID 和角度返回直链、提示词和图库详情页。 |
+| `posewear_view_image` | 按库、条目 ID 和角度读取单张图，返回标准 MCP 图片内容块，让视觉模型直接查看画面。支持自建私人素材。 |
 | `posewear_compose_brief` | 按传入顺序生成提示词与参考图清单，`prompt` 可指定自己的文案。 |
 
 例如，先查找 `collection="pose"` 下的站姿并获取所有角度，再将其中一个角度与选好的服装一起传给 `posewear_compose_brief`：
@@ -73,4 +74,4 @@ codex mcp add posewear -- node "$PWD/mcp/server.mjs"
 }
 ```
 
-取 `brief` 即可转发。具有生图能力的 Agent 可将 `references[].url` 依次传入模型的参考图输入。MCP 工具只读取目录并返回链接，个人密钥、上传照片和生成记录保留在浏览器；CharaDB 素材继续使用原站热链。
+先搜索，再对选中的素材调用 `posewear_view_image` 查看画面，最后获取链接或组合 brief。搜索和详情仅返回文字；看图工具返回文字与 `{type:"image", mimeType:"image/jpeg", data:"<base64>"}`，一次一张，最长边 1600px、输出不超过 1MB。客户端必须支持 MCP 图片内容转交给视觉模型。私人图片从本地存储读取，外链图按需读取、不持久保存，读取失败返回工具错误，不把链接冒充图片内容。CharaDB 仍保留原站链接。

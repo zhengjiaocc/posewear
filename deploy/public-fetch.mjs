@@ -21,7 +21,7 @@ export async function publicFetch(target, options={}) {
   const hostname = url.hostname.replace(/^\[|\]$/g,'');
   const addresses = net.isIP(hostname) ? [{address:hostname,family:net.isIP(hostname)}] : await dns.lookup(hostname,{all:true});
   if(!addresses.length || addresses.some(x=>!publicAddress(x.address))) throw new Error('Private target denied');
-  const pinned = addresses[0];
+  const pinned = addresses.find(x=>x.family===4)||addresses[0];
   const headers = Object.fromEntries(new Headers(options.headers));
   headers['accept-encoding'] = 'identity';
   return new Promise((resolve,reject)=>{
@@ -35,7 +35,7 @@ export async function publicFetch(target, options={}) {
       if([204,205,304].includes(status)) {response.resume();resolve(new Response(null,{status,headers:responseHeaders}));}
       else resolve(new Response(Readable.toWeb(response),{status,headers:responseHeaders}));
     });
-    const timer = setTimeout(()=>request.destroy(new Error('Upstream timeout')),180000);
+    const timer = setTimeout(()=>request.destroy(new Error('Upstream timeout')),options.timeoutMs||180000);
     timer.unref();
     request.on('close',()=>clearTimeout(timer));
     request.on('error',reject);
