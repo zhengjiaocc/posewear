@@ -57,6 +57,14 @@ const real={};for(const [id,{file}]of Object.entries(collections))try{real[id]=J
 if(real.pose){
  const all=listLibrary('pose',real.pose,{number:'P002'});assert.equal(all.total,4);assert.equal(all.number_ambiguous,true);
  const safe=listLibrary('pose',real.pose.filter(i=>!i.a),{number:'P002'});assert.equal(safe.total,2);
+ for(const keyword of ['p008','姿势 p008','查一下姿势p008这张图','查看姿势 P008 图片','Ｐ００８']){
+  const r=listLibrary('pose',real.pose.filter(i=>!i.a),{keyword});assert.equal(r.total,2,keyword);assert.equal(r.applied.number,'P008');assert.equal(r.number_ambiguous,true);assert.equal(r.suggested_call.arguments.items.length,2);
+ }
+ const numbered=listLibrary('pose',real.pose.filter(i=>!i.a),{number:'p008',keyword:'姿势 p008'});assert.equal(numbered.total,2);
+ const narrowed=listLibrary('pose',real.pose.filter(i=>!i.a),{keyword:'上半身 P008'});assert.equal(narrowed.total,1);assert.equal(narrowed.items[0].material_id,'upper80v2_P008');
+ assert.equal(listLibrary('pose',real.pose.filter(i=>!i.a),{keyword:'姿势 p008 不存在的特征'}).total,0,'do not silently drop real descriptive constraints');
+ assert.equal(listLibrary('pose',real.pose.filter(i=>!i.a),{keyword:'姿势 p0080'}).total,0,'do not match P008 as substring');
+ const calls=listLibrary('pose',real.pose.filter(i=>!i.a),{keyword:'姿势 p008'}).suggested_call;assert.equal(calls.tool,'view_images');assert.ok(calls.arguments.items.every(i=>i.library==='pose'&&i.view_id==='front'));
  const cute=listLibrary('pose',real.pose,{filters:{series:['上半身'],category:['可爱']}});assert.equal(cute.total,25);
  assert.deepEqual(materialViews('pose',real.pose.find(i=>i.id==='full_sexy_P018')).map(v=>v.view_id),['front','high','side','oblique']);
  const pose=materialViews('pose',real.pose.find(i=>i.id==='full_single_P002')).find(v=>v.view_id==='high');

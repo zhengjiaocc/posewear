@@ -16,6 +16,8 @@
 
 ## 调用顺序
 
+以下是各工具的用途，不要求每次走完。**明确库+编号时直接 list_materials**：用户说“姿势 p008”第一步就是 `{"library":"pose","number":"p008"}`，无需先遍历目录和筛选值。大小写不敏感；把整句放在 `keyword:"姿势 p008"` 也会识别真实编号并报告 query_adjustments。`keyword:"上半身 p008"` 会同时识别系列。多条候选会返回可直接复制的 suggested_call，用 view_images 一次展示，不要挑第一条或逐页翻找。误把展示编号填入 get_material 时错误结果提供 retry 参数。
+
 1. `get_catalog({})`：查看“大类 → 素材库”目录。大类包括姿态、人物造型、服饰、环境与物件。每库返回 library ID、名称、条目数、自建数；不把分类/tag混入目录。
 2. `get_library({"library":"pose"})`：查看姿势库真实的 series（系列）、category（分类）、angle（角度）和 tags 值与数量。每库仅有适用字段；服装为分类/颜色/单品，人像为类型/发长/发型，表情为情绪/强度，发型还可选图片变体。传入 filters 可查看其他已选条件下兼容的值。标签过多用 field、values_query、values_offset、values_limit 分页。
 3. `list_materials({"library":"pose","filters":{"series":["上半身"],"category":["可爱"]}})`：在已经选定的库内筛选条目。字段间 AND，数组内 OR。keyword 仅为补充关键词，number 是展示编号精确查询，source 为 all/builtin/private。默认返回6条文字，不自动下载图片。翻页复制 next_cursor，并保持原条件及 page_size 不变。

@@ -9,7 +9,7 @@ import { catalogGroups,fields,applicableFields,describeLibrary,listLibrary,model
 
 export function createReferenceServer({store=createCatalogStore(),showAdult=process.env.POSEWEAR_ALLOW_ADULT === '1',imageURL=url=>url,readImage=createPreviewReader()}={}) {
   const server=new McpServer({name:'posewear',version:'2.0.0'},{instructions:
-    '这是按库查询的私人素材库，仅有5个工具。严格流程：get_catalog 查看大类→素材库；选择 library；get_library 查看这个库真实筛选条件；list_materials 列条目；get_material 查看完整信息；view_images 查看选中图片。用户说“姿势图”已选择 pose 库，不需要再问；只有编号 P002 且上下文没选库时，先确认库，禁止跨库猜。P002 是可能重复的展示编号，用 list_materials({library:"pose",number:"P002"}) 找候选，不能当作 material_id 或默认取第一条。完整定位是 library+material_id。图片属于条目下的视角/颜色等变体，view_id 必须使用该条目返回的值，禁止用数组下标。系列、分类是并列属性，不要混成目录层级。先发现真实筛选值，不猜 tag，不静默放宽条件。目录/列表/详情只返回文字；只有 view_images 返回图片内容，看到画面后再做视觉判断。未指定视角时工具会选默认图片并报告实际 view_id。'});
+    '这是按库查询的私人素材库，仅有5个工具。按需流程，不是每次都走五步。明确库+编号时第一步直接list_materials，例如“姿势 p008”直接{library:"pose",number:"p008"}，不要先枚举目录或筛选，更不要逐页扫描。只有不了解库时才get_catalog，只有需要筛选时才get_library。get_material取详情，view_images取画面。用户说“姿势图”已选择 pose 库，不需要再问；只有编号 P002 且上下文没选库时，先确认库，禁止跨库猜。P002 是可能重复的展示编号，用 list_materials({library:"pose",number:"P002"}) 找候选，不能当作 material_id 或默认取第一条。完整定位是 library+material_id。图片属于条目下的视角/颜色等变体，view_id 必须使用该条目返回的值，禁止用数组下标。系列、分类是并列属性，不要混成目录层级。先发现真实筛选值，不猜 tag，不静默放宽条件。目录/列表/详情只返回文字；只有 view_images 返回图片内容，看到画面后再做视觉判断。未指定视角时工具会选默认图片并报告实际 view_id。'});
   const library=z.enum(Object.keys(collections)).describe('必选素材库ID，来自 get_catalog，例如 pose=姿势、depth=深度姿势、portrait=人像。不能传大类、中文名称或 all。用户已说明库时直接选，不跨库搜索。');
   const source=z.enum(['all','builtin','private']).default('all').describe('all=当前可访问的全部；builtin=内置；private=管理员自建。');
   const filters=z.object(Object.fromEntries(Object.entries(fields).map(([key,label])=>[key,z.array(z.string().min(1).max(120)).max(10).optional().describe(label+'：仅使用 get_library 返回的真实值。')]))).strict().default({}).describe('只填该库支持的字段和值；字段间AND，数组内OR。pose示例：{series:["上半身"],category:["可爱"],angle:["侧面"]}。tags不是分类，不可混用。');
@@ -17,9 +17,9 @@ export function createReferenceServer({store=createCatalogStore(),showAdult=proc
   const view_id=z.string().min(1).max(100).optional().describe('可选，必须来自该素材的 views[].view_id；角度如 front/side/high，颜色变体为独立ID，禁止用数字索引。不填则取工具报告的默认图片。');
   const annotations={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:true};
   const result=data=>({content:[{type:'text',text:JSON.stringify(data)}],structuredContent:data});
-  const safe=fn=>async input=>{try{return await fn(input);}catch(error){return {isError:true,content:[{type:'text',text:JSON.stringify({code:error.modelCode||'MATERIAL_ERROR',message:error.modelCode?error.message:'素材暂时不可读取，请稍后重试。',...error.details})}]};}};
+  const safe=fn=>async input=>{try{return await fn(input);}catch(error){const info={code:error.modelCode||'MATERIAL_ERROR',message:error.modelCode?error.message:'素材暂时不可读取，请稍后重试。',...error.details};return {isError:true,content:[{type:'text',text:JSON.stringify(info)}],structuredContent:info};}};
   const items=async library=>(await store.items(library)).filter(item=>showAdult||!item.a);
-  async function get(library,id){const item=(await items(library)).find(item=>item.id===id);if(!item){const candidates=(await items(library)).filter(item=>item.no?.toLowerCase()===id.toLowerCase()).map(item=>summarize(library,item));throw modelError('MATERIAL_NOT_FOUND','该库没有这个可访问的 material_id。若你只有展示编号，使用 list_materials 的 number 精确查询，不能跨库猜。',{library,material_id:id,...(candidates.length?{number_candidates:candidates}:{})});}return item;}
+  async function get(library,id){const records=await items(library);const item=records.find(item=>item.id.toLowerCase()===id.toLowerCase());if(!item){const candidates=records.filter(item=>item.no?.toLowerCase()===id.toLowerCase()).map(item=>summarize(library,item));throw modelError('MATERIAL_NOT_FOUND','该库没有这个可访问的 material_id。若你只有展示编号，使用 list_materials 的 number 精确查询，不能跨库猜。',{library,material_id:id,...(candidates.length?{number_candidates:candidates,retry:{tool:'list_materials',arguments:{library,number:id}}}:{})});}return item;}
   async function resolve(input){const item=await get(input.library,input.material_id);const view=selectView(input.library,item,input.view_id);const meta=await store.index();const ref=reference({...item,type:input.library},view.index,meta.site,'zh',meta.assetHost);return {item,view,meta,ref};}
 
   server.registerTool('get_catalog',{
@@ -36,8 +36,8 @@ export function createReferenceServer({store=createCatalogStore(),showAdult=proc
 
   server.registerTool('list_materials',{
     title:'在选定库中列出或查找素材',
-    description:'必须先选library，只查此库。filters使用get_library的真实值，例如pose库{category:["可爱"],series:["上半身"]}。查P002用number:"P002"精确匹配，可能返回不同系列的多条，必须区分，不能默认选第一条。keyword仅补充搜索名称/描述/标签/编号，空值可浏览；不自动猜库、不做视觉推断。结果是素材条目而不是图片，包含material_id、展示number、属性和实际views。翻页使用next_cursor，保持其他条件不变。结果只含文字，要看图另调view_images。',
-    inputSchema:z.object({library,source,filters,number:z.string().trim().min(1).max(100).optional().describe('可选，展示编号精确查询，如P002/F001/SPR-0001。不要求全局唯一，和filters一起缩小范围。'),keyword:z.string().max(200).default('').describe('可选补充关键词；空格分词必须全部匹配。可爱等已有分类优先用filters.category，不要塞整句指令。'),page_size:z.number().int().min(1).max(30).default(6),cursor:z.string().max(2000).optional().describe('直接复制上次next_cursor，其他查询参数保持不变。')}).strict(),annotations,
+    description:'有明确库和编号时直接调用本工具，跳过get_catalog/get_library。例如“姿势 p008”→{library:"pose",number:"p008"}；大小写不敏感。只查已选库。编号也可从keyword:"姿势 p008"自动识别；重复编号返回全部可访问系列及suggested_call，直接复制调用view_images展示候选。filters使用get_library的真实值，例如pose库{category:["可爱"],series:["上半身"]}。查P002用number:"P002"精确匹配，可能返回不同系列的多条，必须区分，不能默认选第一条。keyword仅补充搜索名称/描述/标签/编号，空值可浏览；不自动猜库、不做视觉推断。结果是素材条目而不是图片，包含material_id、展示number、属性和实际views。翻页使用next_cursor，保持其他条件不变。结果只含文字，要看图另调view_images。',
+    inputSchema:z.object({library,source,filters,number:z.string().trim().min(1).max(100).optional().describe('可选，展示编号精确查询，如P002/F001/SPR-0001。不要求全局唯一，和filters一起缩小范围。'),keyword:z.string().max(200).default('').describe('可选补充关键词；普通文字空格分词全部匹配。若包含真实编号（如“姿势 p008”“上半身 p008”）会识别编号、库名和系列，返回query_adjustments，不会跨库。可爱等已有分类优先用filters.category，不要塞整句指令。'),page_size:z.number().int().min(1).max(30).default(6),cursor:z.string().max(2000).optional().describe('直接复制上次next_cursor，其他查询参数保持不变。')}).strict(),annotations,
   },safe(async input=>result(listLibrary(input.library,await items(input.library),input))));
 
   server.registerTool('get_material',{

@@ -10,6 +10,8 @@
 
 HTTP MCP 只暴露5个工具：get_catalog（4大类/12库）、get_library（库内真实筛选值）、list_materials（必须选库、精确展示编号或属性筛选）、get_material（库+唯一ID的详情与所有views）、view_images（单图/最多6项拼图）。禁止增加跨库默认或旧工具别名，禁止数组角度索引。实现规则位于 mcp/library-model.mjs；展示编号可重复，完整身份是library+material_id。角度与颜色等variant分开，view_id来自实际数据，缺图不伪造。描述和schema必须有清晰参数来源与调用示例。无结果不放宽；无效字段和值给修正；cursor绑定查询条件及数据。
 
+这不是必须逐项完成的五步仪式。有明确库和编号时直接 list_materials，不先遍历目录/标签。number小写可查；keyword中的真实编号+库名+查询用语会规范化，明确系列可提取，报告query_adjustments；不移除其他真实描述约束、不跨库。编号歧义提供suggested_call直接看候选拼图；误传展示编号到get_material提供结构化retry。真实P008用例须持续回归。
+
 view_images 默认768px，high单图1600px，图片通过标准image内容返回；多图保留编号映射和失败格，不自动替换。mcp/image-preview.mjs 对外链固定公网DNS、拒绝重定向，限制12MB/20秒/4000万像素，JPEG输出≤1MB；缩略拼图单源8秒。不转发Token到源站，不持久保存预览。private-store本地读图。tests/catalog-workflow-check.mjs覆盖真实P002重复、pose/depth顺序不同、缺少仰拍及发型颜色变体；HTTP、私人上传和单图回归同样使用五工具。
 
 ## 项目速览

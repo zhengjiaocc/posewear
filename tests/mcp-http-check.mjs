@@ -20,6 +20,9 @@ try {
   const found=await call('list_materials',{library:'pose',filters:{category:['可爱']},page_size:2});assert.ok(found.total>2);
   const material=await call('get_material',{library:'pose',material_id:found.items[0].material_id});assert.ok(material.views.some(v=>v.view_id==='front'));assert.ok(material.description.zh);
   const ambiguous=await call('list_materials',{library:'pose',number:'P002'});assert.equal(ambiguous.number_ambiguous,true);assert.ok(ambiguous.items.some(i=>i.material_id==='upper80v2_P002'));
+  const p008=await call('list_materials',{library:'pose',keyword:'姿势 p008'});assert.equal(p008.total,2);assert.equal(p008.applied.number,'P008');assert.equal(p008.suggested_call.tool,'view_images');
+  const upper008=await call('list_materials',{library:'pose',keyword:'上半身 p008'});assert.equal(upper008.total,1);assert.equal(upper008.items[0].material_id,'upper80v2_P008');
+  const mistaken=await client.callTool({name:'get_material',arguments:{library:'pose',material_id:'p008'}});assert.equal(mistaken.isError,true);assert.equal(mistaken.structuredContent.retry.tool,'list_materials');
   const invalid=await client.callTool({name:'list_materials',arguments:{library:'pose',filters:{color:['黑']}}});assert.equal(invalid.isError,true);
   const missing=await client.callTool({name:'get_material',arguments:{library:'pose',material_id:'P002'}});assert.equal(missing.isError,true);
   const other=new Client({name:'independent-client',version:'1'});

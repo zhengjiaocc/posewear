@@ -52,6 +52,32 @@ export function selectView(library,item,view_id){
 }
 function scoped(records,source){return records.filter(item=>source==='all'||(source==='private')===!!item.private);}
 function matches(library,item,filters){return Object.entries(filters).every(([field,wanted])=>!wanted.length||wanted.some(value=>fieldValues(library,item,field).some(v=>norm(v)===norm(value))));}
+// Models sometimes put the entire request into keyword instead of number. Resolve only
+// real identifiers in the explicitly selected library; never search another library.
+export function prepareLookup(library,records,{keyword='',number,filters={}}){
+  let text=norm(keyword),resolved=number;
+  const adjustments=[];
+  if(!resolved){
+    const known=[...new Set(records.map(item=>item.no||item.id))].filter(value=>/^[a-z]+[-_]?\d+$/i.test(value));
+    const hits=known.filter(value=>{
+      const escaped=norm(value).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      return new RegExp('(?<![a-z0-9_])'+escaped+'(?![a-z0-9_])','i').test(text);
+    });
+    if(hits.length===1){resolved=hits[0];text=text.replace(new RegExp(norm(resolved),'i'),' ');adjustments.push('从 keyword 识别展示编号 '+resolved);}
+  }
+  if(resolved){
+    const escaped=norm(resolved).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    text=text.replace(new RegExp('(?<![a-z0-9_])'+escaped+'(?![a-z0-9_])','ig'),' ');
+    for(const name of [library,...collections[library].names].sort((a,b)=>b.length-a.length))text=text.split(norm(name)).join(' ');
+    text=text.replace(/请帮我|帮我|给我|我想看|我想找|我想要|查看|查找|查一下|看看|看一下|找一下|这张|那张|图片|姿势图|素材|编号|的图|一张|查|找|看|图/g,' ').replace(/[，。！？、:：]/g,' ').trim();
+  }
+  const effective={...filters};
+  if(resolved&&applicableFields(library).includes('series')&&!effective.series?.length){
+    const series=[...new Set(records.map(item=>item.line).filter(Boolean))].filter(value=>text.includes(norm(value)));
+    if(series.length===1){effective.series=series;text=text.split(norm(series[0])).join(' ').trim();adjustments.push('从 keyword 识别系列 '+series[0]);}
+  }
+  return {keyword:text,number:resolved,filters:effective,adjustments};
+}
 export function validateFilters(library,records,filters){
   const supported=applicableFields(library);
   for(const [field,wanted] of Object.entries(filters)){
@@ -84,7 +110,10 @@ export function describeLibrary(library,all,{filters={},source='all',field,value
     identity_rule:'library + material_id 唯一定位；number 是展示编号，可能重复。图片视角/颜色等变体属于条目下面的图片，不是新条目。',next_action:'使用 list_materials，必填同一个 library；将这里的 field/value 原样填入 filters。'};
 }
 export function listLibrary(library,all,{filters={},source='all',keyword='',number,page_size=6,cursor}={}){
-  const records=scoped(all,source);validateFilters(library,records,filters);
+  const records=scoped(all,source);
+  const prepared=prepareLookup(library,records,{filters,keyword,number});
+  ({filters,keyword,number}=prepared);
+  validateFilters(library,records,filters);
   const terms=norm(keyword).split(/\s+/).filter(Boolean);
   const filtered=records.filter(item=>matches(library,item,filters)&&(!number||[item.no,item.id].some(v=>norm(v)===norm(number)))&&terms.every(term=>norm([item.id,item.no,item.ti,item.zh,item.en,item.ja,item.kw,...applicableFields(library).flatMap(f=>fieldValues(library,item,f))].join(' ')).includes(term)))
     .sort((a,b)=>a.id.localeCompare(b.id,'en'));
@@ -93,7 +122,9 @@ export function listLibrary(library,all,{filters={},source='all',keyword='',numb
   if(cursor){try{const data=JSON.parse(Buffer.from(cursor,'base64url').toString());if(data.stamp!==stamp||!Number.isSafeInteger(data.offset)||data.offset<0||data.offset>filtered.length)throw Error();offset=data.offset;}catch{throw modelError('INVALID_CURSOR','分页条件或素材数据已变化，请移除 cursor 重新查询；翻页时保持 library、筛选、keyword、number 和 page_size 不变。');}}
   const next=offset+page_size<filtered.length?Buffer.from(JSON.stringify({stamp,offset:offset+page_size})).toString('base64url'):null;
   return {library,total:filtered.length,page_size,items:filtered.slice(offset,offset+page_size).map(item=>summarize(library,item,filters)),next_cursor:next,applied:{filters,source,keyword,number:number||null},
+    query_adjustments:prepared.adjustments,
+    ...(filtered.length&&number?{suggested_call:{tool:'view_images',arguments:{items:filtered.slice(offset,offset+Math.min(page_size,6)).map(item=>({library,material_id:item.id,view_id:selectView(library,item).view_id}))}}}:{}),
     number_ambiguous:!!number&&filtered.length>1,
     notes:number&&filtered.length>1?['该展示编号在此库中有多条匹配。用系列/名称区分，必要时 view_images 一次展示候选；不要取第一条冒充唯一结果。']:filtered.length?[]:['该库中没有满足全部条件的素材。未跨库搜索、未放宽条件；请用 get_library 查看该库真实可用值。'],
-    next_action:'查看画面：view_images({items:[{library,material_id,view_id}]})；完整信息和链接：get_material({library,material_id})。每项的 view_id 必须来自该素材自己的 views。'};
+    next_action:filtered.length?(number&&filtered.length>1?'这是重复展示编号的多个候选。直接调用 suggested_call 一次看候选拼图，向用户标明系列；不能默认挑第一张。':'用返回的 library/material_id/default_view_id 调用 view_images；若有 suggested_call 可直接复制。'): '没有匹配，不要调用 view_images 或猜唯一ID。用 get_library 查看条件；如果保留了其他keyword/filters，请向用户说明未命中的具体条件。'};
 }
