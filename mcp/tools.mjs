@@ -26,6 +26,9 @@ export function createReferenceServer({store=createCatalogStore(),showAdult=proc
     else item=await get(input.library,input.material_id);
     const view=selectView(input.library,item,input.image_id||input.view_id);const meta=await store.index();const ref=reference({...item,type:input.library},view.index,meta.site,'zh',meta.assetHost);return {item,view,meta,ref};
   }
+  function imageLinks(view,meta,ref){
+    return {url:imageURL(ref.url),original_url:view.image.o?imageURL(new URL(view.image.o,meta.assetHost).href):null};
+  }
 
   server.registerTool('get_catalog',{
     title:'查看大类与素材库目录',
@@ -53,19 +56,18 @@ export function createReferenceServer({store=createCatalogStore(),showAdult=proc
     const item=await get(input.library,input.material_id),meta=await store.index();
     const views=materialViews(input.library,item).map(({image,index,...view})=>{
       const ref=reference({...item,type:input.library},index,meta.site,'zh',meta.assetHost);
-      const original=image.o?imageURL(new URL(image.o,meta.assetHost).href):null;
-      return {...view,url:imageURL(ref.url),original_url:original};
+      return {...view,...imageLinks({image},meta,ref)};
     });
     return result({...summarize(input.library,item),...(store.paired?{related_material:await store.paired(input.library,item)}:{}),description:{zh:item.zh||'',en:item.en||'',ja:item.ja||''},views,page:new URL('#'+input.library+'/'+encodeURIComponent(item.id),meta.site).href,next_action:'需要画面：view_images({items:[{library,material_id,view_id}]})；选图后可使用对应url作为参考图。'});
   }));
 
   server.registerTool('view_images',{
     title:'查看选定图片：单张预览或编号拼图',
-    description:'唯一返回实际图片画面的工具。可直接传items:[{library:"pose",image_id:"POSE-000123-SIDE"}]看指定图片；或者items:[{library:"pose",material_id:"POSE-000123",view_id:"side"}]。material_id是永久素材编号；image_id是具体图片的永久编号。view_id可省略，选默认并报告实际图。一次1项返回单张JPEG；2–6项按请求顺序单行拼图，每张图下方显示完整永久image_id，并返回序号→素材ID/图片ID/名称/实际视角映射。可比较同素材多个视角。原编号P008可能重复，先list_materials；不能用数组索引。detail=preview默认768px，high单图1600px，多图仍为拼图。失败不偷换图片，视觉结论须根据画面。',
+    description:'唯一返回实际图片画面的工具，同时在文字JSON和structuredContent的items中返回每张图的url（公网可用图片链接）、original_url（存在原图时的链接，否则null），无需另调get_material。内置图沿用原站地址，自上传图为15分钟签名链接。图片内容块为压缩预览/拼图，链接指向各自源图，不是合成图地址。可直接传items:[{library:"pose",image_id:"POSE-000123-SIDE"}]看指定图片；或者items:[{library:"pose",material_id:"POSE-000123",view_id:"side"}]。material_id是永久素材编号；image_id是具体图片的永久编号。view_id可省略，选默认并报告实际图。一次1项返回单张JPEG；2–6项按请求顺序单行拼图，每张图下方显示完整永久image_id，并返回序号→素材ID/图片ID/名称/实际视角映射。可比较同素材多个视角。原编号P008可能重复，先list_materials；不能用数组索引。detail=preview默认768px，high单图1600px，多图仍为拼图。失败不偷换图片，视觉结论须根据画面。',
     inputSchema:z.object({items:z.array(z.object({library,material_id:material_id.optional(),image_id:z.string().min(1).max(120).optional().describe('永久图片ID，如POSE-000123-SIDE。可只传library+image_id直接取图，无需先查素材。'),view_id}).strict().refine(item=>!!item.material_id||!!item.image_id,{message:'必须提供material_id或image_id'}).refine(item=>!item.image_id||!item.view_id,{message:'image_id已指定图片，请不要同时填view_id'})).min(1).max(6),detail:z.enum(['preview','high']).default('preview')}).strict(),annotations,
   },safe(async input=>{
     const resolved=await Promise.all(input.items.map(resolve));
-    const mapping=resolved.map(({item,view},index)=>({number:index+1,library:input.items[index].library,material_id:item.material_uid||item.id,image_id:view.image_id,legacy_material_id:item.id,display_number:item.material_uid||item.no||item.id,original_number:item.no||item.id,name:item.ti||item.zh||item.id,view_id:view.view_id,view_label:view.label,view_kind:view.kind,used_default_view:input.items[index].view_id===undefined&&!input.items[index].image_id}));
+    const mapping=resolved.map(({item,view,meta,ref},index)=>({number:index+1,library:input.items[index].library,material_id:item.material_uid||item.id,image_id:view.image_id,legacy_material_id:item.id,display_number:item.material_uid||item.no||item.id,original_number:item.no||item.id,name:item.ti||item.zh||item.id,view_id:view.view_id,view_label:view.label,view_kind:view.kind,...imageLinks(view,meta,ref),used_default_view:input.items[index].view_id===undefined&&!input.items[index].image_id}));
     const load=async index=>{
       const {item,view,meta,ref}=resolved[index];
       const thumbnail=input.items.length>1&&view.image.t;

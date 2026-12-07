@@ -16,7 +16,7 @@ HTTP MCP 只暴露5个工具：get_catalog（4大类/12库）、get_library（�
 
 这不是必须逐项完成的五步仪式。有明确库和编号时直接 list_materials，不先遍历目录/标签。number小写可查；keyword中的真实编号+库名+查询用语会规范化，明确系列可提取，报告query_adjustments；不移除其他真实描述约束、不跨库。编号歧义提供suggested_call直接看候选拼图；误传展示编号到get_material提供结构化retry。真实P008用例须持续回归。
 
-view_images 默认768px，high单图1600px，图片通过标准image内容返回；2–6张多图按请求顺序单行排列，每图下方显示完整永久image_id（长ID仅文字折行），保留编号映射和失败格，不自动替换。mcp/image-preview.mjs 对外链固定公网DNS、拒绝重定向，限制12MB/20秒/4000万像素，JPEG输出≤1MB；缩略拼图单源8秒。不转发Token到源站，不持久保存预览。private-store本地读图。tests/catalog-workflow-check.mjs覆盖真实P002重复、pose/depth顺序不同、缺少仰拍及发型颜色变体；HTTP、私人上传和单图回归同样使用五工具。
+view_images 默认768px，high单图1600px，图片通过标准image内容返回，同时文字JSON/structuredContent.items返回各图url/original_url（缺原图为null），私人图用15分钟签名URL，拼图链接对应各源图而非生成合成图；2–6张多图按请求顺序单行排列，每图下方显示完整永久image_id（长ID仅文字折行），保留编号映射和失败格，不自动替换。mcp/image-preview.mjs 对外链固定公网DNS、拒绝重定向，限制12MB/20秒/4000万像素，JPEG输出≤1MB；缩略拼图单源8秒。不转发Token到源站，不持久保存预览。private-store本地读图。tests/catalog-workflow-check.mjs覆盖真实P002重复、pose/depth顺序不同、缺少仰拍及发型颜色变体；HTTP、私人上传和单图回归同样使用五工具。
 
 ## 项目速览
 

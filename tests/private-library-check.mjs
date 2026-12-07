@@ -49,6 +49,16 @@ try {
     assert.ok(!seen.isError,JSON.stringify(seen.content));
     const block=seen.content.find(x=>x.type==='image');assert.equal(block.mimeType,'image/jpeg');
     const decoded=await sharp(Buffer.from(block.data,'base64')).metadata();assert.equal(decoded.width,40);assert.equal(decoded.height,50);
+    const seenURL=new URL(seen.structuredContent.items[0].url);assert.ok(seenURL.searchParams.get('sig'));
+    assert.equal((await request(seenURL)).status,200,'view_images URL works without bearer token or cookie');
+    assert.equal(seenURL.pathname,new URL(record.angles[1].i).pathname);
+    assert.deepEqual(JSON.parse(seen.content[0].text).items,seen.structuredContent.items);
+    const combined=await client.callTool({name:'view_images',arguments:{items:record.angles.map(angle=>({library:'portrait',image_id:angle.image_uid}))}});
+    assert.ok(!combined.isError);assert.ok(combined.content.some(x=>x.type==='image'));
+    for(const [index,entry] of combined.structuredContent.items.entries()){
+      const url=new URL(entry.url);assert.ok(url.searchParams.get('sig'));assert.equal(url.pathname,new URL(record.angles[index].i).pathname);
+      assert.equal((await request(url)).status,200,'combined images each include an accessible signed URL');
+    }
     assert.ok(search.content.every(x=>x.type==='text'),'search stays text only');
     const signed=new URL(image.structuredContent.views[1].url);assert.ok(signed.searchParams.get('sig'));
     const publicPath=signed.pathname+signed.search;

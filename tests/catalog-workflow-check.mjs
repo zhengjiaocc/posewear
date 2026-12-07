@@ -49,6 +49,9 @@ try{
  const sheet=await call('view_images',{items:[{library:'pose',material_id:'full_single_P002',view_id:'side'},{library:'depth',material_id:'full_single_P002',view_id:'side'},{library:'pose',material_id:'private'}]});
  assert.deepEqual(selected,['https://images.example/side.jpg','https://images.example/depth-side.jpg','https://images.example/private.jpg']);
  assert.deepEqual(sheet.structuredContent.items.map(x=>x.number),[1,2,3]);assert.equal(sheet.structuredContent.image_failures[0].number,3);
+ assert.deepEqual(sheet.structuredContent.items.map(x=>x.url),selected,'every selected image has its own URL, including failed cells');
+ assert.ok(sheet.structuredContent.items.every(x=>x.original_url===null),'missing originals are not fabricated');
+ assert.deepEqual(JSON.parse(sheet.content[0].text).items,sheet.structuredContent.items);
  const block=sheet.content.find(x=>x.type==='image');assert.equal((await sharp(Buffer.from(block.data,'base64')).metadata()).width,960);
  assert.equal(sheet.structuredContent.rows,1);assert.equal(sheet.structuredContent.columns,3);
  const defaultView=(await call('view_images',{items:[{library:'pose',material_id:'upper80v2_P002'}]})).structuredContent.items[0];assert.equal(defaultView.view_id,'front');assert.equal(defaultView.used_default_view,true);

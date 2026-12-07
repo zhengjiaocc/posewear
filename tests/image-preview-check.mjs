@@ -9,7 +9,7 @@ const fetchImage=async url=>{
   return new Response(input,{headers:{'content-type':'image/png'}});
 };
 const reader=createPreviewReader({fetchImage});
-const store={index:async()=>({site:'https://gallery.example/',assetHost:'https://images.example/'}),items:async type=>type==='portrait'?[{id:'test-person',ti:'Test person',zh:'正面与侧面',angles:[{zh:'正面',i:'https://images.example/front.png'},{zh:'侧面',en:'side',i:'https://images.example/side.png'}]},{id:'hidden-person',a:1,angles:[{i:'https://images.example/side.png'}]}]:[]};
+const store={index:async()=>({site:'https://gallery.example/',assetHost:'https://images.example/'}),items:async type=>type==='portrait'?[{id:'test-person',ti:'Test person',zh:'正面与侧面',angles:[{zh:'正面',i:'https://images.example/front.png'},{zh:'侧面',en:'side',i:'https://images.example/side.png',o:'original-side.png'}]},{id:'hidden-person',a:1,angles:[{i:'https://images.example/side.png'}]}]:[]};
 const server=createReferenceServer({store,readImage:reader});
 const client=new Client({name:'image-result-test',version:'1'});
 const [left,right]=InMemoryTransport.createLinkedPair();
@@ -23,6 +23,8 @@ try {
   const block=result.content.find(x=>x.type==='image');assert.ok(block);assert.equal(block.mimeType,'image/jpeg');
   const bytes=Buffer.from(block.data,'base64');const metadata=await sharp(bytes).metadata();assert.equal(metadata.format,'jpeg');assert.equal(metadata.width,1600);assert.ok(metadata.height<=1600);assert.ok(bytes.length<=1024*1024);
   assert.equal(JSON.parse(result.content[0].text).items[0].view_id,'side');
+  const links=result.structuredContent.items[0];assert.equal(links.url,'https://images.example/side.png');assert.equal(links.original_url,'https://images.example/original-side.png');
+  assert.deepEqual(JSON.parse(result.content[0].text).items,result.structuredContent.items,'links available in both text and structured results');
   for(const args of [{material_id:'test-person',view_id:'missing'},{material_id:'missing'},{material_id:'hidden-person'}]){
     const failed=await client.callTool({name:'view_images',arguments:{items:[{library:'portrait',...args}]}});assert.equal(failed.isError,true);
   }
