@@ -5,6 +5,7 @@ import {Client,InMemoryTransport} from '@modelcontextprotocol/client';
 import {createReferenceServer} from '../mcp/tools.mjs';
 import {collections} from '../scripts/catalog-source.mjs';
 import {listLibrary,materialViews} from '../mcp/library-model.mjs';
+import {contactSheet} from '../mcp/contact-sheet.mjs';
 const bytes=await sharp({create:{width:60,height:80,channels:3,background:'#edc9d1'}}).jpeg().toBuffer();
 const fixture={pose:[
  {id:'full_single_P002',no:'P002',zh:'坐姿',line:'全身·标准',cat:'坐姿',angles:[{zh:'正面',en:'front view',i:'https://images.example/front.jpg'},{zh:'侧面',en:'side view',i:'https://images.example/side.jpg'}]},
@@ -49,10 +50,30 @@ try{
  assert.deepEqual(selected,['https://images.example/side.jpg','https://images.example/depth-side.jpg','https://images.example/private.jpg']);
  assert.deepEqual(sheet.structuredContent.items.map(x=>x.number),[1,2,3]);assert.equal(sheet.structuredContent.image_failures[0].number,3);
  const block=sheet.content.find(x=>x.type==='image');assert.equal((await sharp(Buffer.from(block.data,'base64')).metadata()).width,960);
+ assert.equal(sheet.structuredContent.rows,1);assert.equal(sheet.structuredContent.columns,3);
  const defaultView=(await call('view_images',{items:[{library:'pose',material_id:'upper80v2_P002'}]})).structuredContent.items[0];assert.equal(defaultView.view_id,'front');assert.equal(defaultView.used_default_view,true);
  const missing=await raw('view_images',{items:[{library:'pose',material_id:'hidden'}]});assert.equal(missing.isError,true);
  console.log('PASS exact five-tool workflow: hierarchy, required library, scoped facets, repeated numbers, unique identity, cursors, semantic views/variants, image mapping and visibility.');
 }finally{await client.close();await server.close();}
+// Five angles and six candidates stay in one row, with readable IDs below each image.
+for(const count of [2,5,6]){
+ const candidates=Array.from({length:count},(_,i)=>({image_id:`POSE-000216-${['FRONT','HIGH','LOW','SIDE','OBLIQUE','BACK'][i]}`}));
+ const sheet=await contactSheet(candidates,async()=>({data:bytes.toString('base64')}));
+ const data=Buffer.from(sheet.data,'base64'),meta=await sharp(data).metadata();
+ assert.equal(meta.width,320*count);assert.equal(meta.height,414);assert.equal(sheet.rows,1);
+ const footer=await sharp(data).extract({left:0,top:380,width:320,height:34}).raw().toBuffer();
+ assert.ok(footer.some(value=>value<100),'image ID must be printed below the image');
+ const alternate=await contactSheet(candidates.map(c=>({...c,image_id:c.image_id.replace('000216','999999')})),async()=>({data:bytes.toString('base64')}));
+ const changed=await sharp(Buffer.from(alternate.data,'base64')).extract({left:0,top:380,width:320,height:34}).raw().toBuffer();
+ assert.notDeepEqual(footer,changed,'printed label must reflect the permanent image ID');
+}
+{
+ const candidates=[{image_id:'POSE-000216-FRONT'},{image_id:'PORTRAIT-000001-'+ 'X'.repeat(90)+'<&'}];
+ const sheet=await contactSheet(candidates,async candidate=>{if(candidate===candidates[1])throw Error('unavailable');return {data:bytes.toString('base64')};});
+ assert.equal(sheet.columns,2);assert.deepEqual(sheet.failures.map(f=>f.number),[2]);
+ assert.ok(sheet.height>414,'long IDs wrap only the footer without clipping or adding an image row');
+}
+console.log('PASS single-row contact sheets for 2/5/6 images, printed permanent IDs, long IDs and failed cell positions.');
 const real={};for(const [id,{file}]of Object.entries(collections))try{real[id]=JSON.parse(await fs.readFile(new URL('../catalog-snapshot/'+file+'.json',import.meta.url),'utf8'));}catch{}
 if(real.pose){
  const all=listLibrary('pose',real.pose,{number:'P002'});assert.equal(all.total,4);assert.equal(all.number_ambiguous,true);

@@ -61,7 +61,7 @@ export function createReferenceServer({store=createCatalogStore(),showAdult=proc
 
   server.registerTool('view_images',{
     title:'查看选定图片：单张预览或编号拼图',
-    description:'唯一返回实际图片画面的工具。可直接传items:[{library:"pose",image_id:"POSE-000123-SIDE"}]看指定图片；或者items:[{library:"pose",material_id:"POSE-000123",view_id:"side"}]。material_id是永久素材编号；image_id是具体图片的永久编号。view_id可省略，选默认并报告实际图。一次1项返回单张JPEG；2–6项返回编号拼图及编号→素材ID/图片ID/名称/实际视角映射。可比较同素材多个视角。原编号P008可能重复，先list_materials；不能用数组索引。detail=preview默认768px，high单图1600px，多图仍为拼图。失败不偷换图片，视觉结论须根据画面。',
+    description:'唯一返回实际图片画面的工具。可直接传items:[{library:"pose",image_id:"POSE-000123-SIDE"}]看指定图片；或者items:[{library:"pose",material_id:"POSE-000123",view_id:"side"}]。material_id是永久素材编号；image_id是具体图片的永久编号。view_id可省略，选默认并报告实际图。一次1项返回单张JPEG；2–6项按请求顺序单行拼图，每张图下方显示完整永久image_id，并返回序号→素材ID/图片ID/名称/实际视角映射。可比较同素材多个视角。原编号P008可能重复，先list_materials；不能用数组索引。detail=preview默认768px，high单图1600px，多图仍为拼图。失败不偷换图片，视觉结论须根据画面。',
     inputSchema:z.object({items:z.array(z.object({library,material_id:material_id.optional(),image_id:z.string().min(1).max(120).optional().describe('永久图片ID，如POSE-000123-SIDE。可只传library+image_id直接取图，无需先查素材。'),view_id}).strict().refine(item=>!!item.material_id||!!item.image_id,{message:'必须提供material_id或image_id'}).refine(item=>!item.image_id||!item.view_id,{message:'image_id已指定图片，请不要同时填view_id'})).min(1).max(6),detail:z.enum(['preview','high']).default('preview')}).strict(),annotations,
   },safe(async input=>{
     const resolved=await Promise.all(input.items.map(resolve));
@@ -74,7 +74,7 @@ export function createReferenceServer({store=createCatalogStore(),showAdult=proc
     };
     if(resolved.length===1){const preview=await load(0);const info={items:mapping,detail:input.detail,width:preview.width,height:preview.height,mime_type:preview.mimeType};return {content:[{type:'text',text:JSON.stringify(info)},{type:'image',mimeType:preview.mimeType,data:preview.data}],structuredContent:info};}
     const sheet=await contactSheet(mapping,entry=>load(entry.number-1));
-    const info={items:mapping,layout:'3列以内，按编号从左到右、从上到下',image_failures:sheet.failures,detail:'contact_sheet',note:'拼图编号仅在本次调用中有效；后续按library+material_id+view_id选择，不能用编号定位素材。'};
+    const info={items:mapping,layout:'单行，按请求顺序从左到右；每张图片下方标注完整image_id',width:sheet.width,height:sheet.height,columns:sheet.columns,rows:sheet.rows,image_failures:sheet.failures,detail:'contact_sheet',note:'图下image_id是永久图片编号，可用library+image_id直接取图；#序号仅在本次调用中有效。'};
     return {isError:sheet.failures.length===mapping.length,content:[{type:'text',text:JSON.stringify(info)},{type:'image',mimeType:sheet.mimeType,data:sheet.data}],structuredContent:info};
   }));
   return server;
