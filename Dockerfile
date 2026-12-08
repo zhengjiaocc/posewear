@@ -19,6 +19,8 @@ RUN python scripts/build-container-site.py && python tests/check_csp.py dist
 FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080
+# Sharp/librsvg renders MCP contact sheet labels in the server runtime.
+RUN apk add --no-cache fontconfig font-dejavu font-noto-cjk && fc-cache -f
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 ARG BUILD_HASH=unknown

@@ -67,7 +67,7 @@ export function createReferenceServer({store=createCatalogStore(),showAdult=proc
     inputSchema:z.object({items:z.array(z.object({library,material_id:material_id.optional(),image_id:z.string().min(1).max(120).optional().describe('永久图片ID，如POSE-000123-SIDE。可只传library+image_id直接取图，无需先查素材。'),view_id}).strict().refine(item=>!!item.material_id||!!item.image_id,{message:'必须提供material_id或image_id'}).refine(item=>!item.image_id||!item.view_id,{message:'image_id已指定图片，请不要同时填view_id'})).min(1).max(6),detail:z.enum(['preview','high']).default('preview')}).strict(),annotations,
   },safe(async input=>{
     const resolved=await Promise.all(input.items.map(resolve));
-    const mapping=resolved.map(({item,view,meta,ref},index)=>({number:index+1,library:input.items[index].library,material_id:item.material_uid||item.id,image_id:view.image_id,legacy_material_id:item.id,display_number:item.material_uid||item.no||item.id,original_number:item.no||item.id,name:item.ti||item.zh||item.id,view_id:view.view_id,view_label:view.label,view_kind:view.kind,...imageLinks(view,meta,ref),used_default_view:input.items[index].view_id===undefined&&!input.items[index].image_id}));
+    const mapping=resolved.map(({item,view,meta,ref},index)=>({number:index+1,library:input.items[index].library,library_name:collections[input.items[index].library].names[0],material_id:item.material_uid||item.id,image_id:view.image_id,legacy_material_id:item.id,display_number:item.material_uid||item.no||item.id,original_number:item.no||item.id,name:item.ti||item.zh||item.id,view_id:view.view_id,view_label:view.label,view_label_en:view.label_en||'',view_kind:view.kind,attributes:summarize(input.items[index].library,item).attributes,...imageLinks(view,meta,ref),used_default_view:input.items[index].view_id===undefined&&!input.items[index].image_id}));
     const load=async index=>{
       const {item,view,meta,ref}=resolved[index];
       const thumbnail=input.items.length>1&&view.image.t;
@@ -76,7 +76,7 @@ export function createReferenceServer({store=createCatalogStore(),showAdult=proc
     };
     if(resolved.length===1){const preview=await load(0);const info={items:mapping,detail:input.detail,width:preview.width,height:preview.height,mime_type:preview.mimeType};return {content:[{type:'text',text:JSON.stringify(info)},{type:'image',mimeType:preview.mimeType,data:preview.data}],structuredContent:info};}
     const sheet=await contactSheet(mapping,entry=>load(entry.number-1));
-    const info={items:mapping,layout:'单行，按请求顺序从左到右；每张图片下方标注完整image_id',width:sheet.width,height:sheet.height,columns:sheet.columns,rows:sheet.rows,image_failures:sheet.failures,detail:'contact_sheet',note:'图下image_id是永久图片编号，可用library+image_id直接取图；#序号仅在本次调用中有效。'};
+    const info={items:mapping,layout:'单行，按请求顺序从左到右；每张图片下方显示素材名、系列/分类、视角和完整image_id；过长的名称与分类截断，完整信息见items。',width:sheet.width,height:sheet.height,columns:sheet.columns,rows:sheet.rows,image_failures:sheet.failures,detail:'contact_sheet',note:'图下image_id是永久图片编号，可用library+image_id直接取图；#序号仅在本次调用中有效。'};
     return {isError:sheet.failures.length===mapping.length,content:[{type:'text',text:JSON.stringify(info)},{type:'image',mimeType:sheet.mimeType,data:sheet.data}],structuredContent:info};
   }));
   return server;

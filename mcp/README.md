@@ -22,7 +22,7 @@
 2. `get_library({"library":"pose"})`：查看姿势库真实的 series（系列）、category（分类）、angle（角度）和 tags 值与数量。每库仅有适用字段；服装为分类/颜色/单品，人像为类型/发长/发型，表情为情绪/强度，发型还可选图片变体。传入 filters 可查看其他已选条件下兼容的值。标签过多用 field、values_query、values_offset、values_limit 分页。
 3. `list_materials({"library":"pose","filters":{"series":["上半身"],"category":["可爱"]}})`：在已经选定的库内筛选条目。字段间 AND，数组内 OR。keyword 仅为补充关键词，number 是展示编号精确查询，source 为 all/builtin/private。默认返回6条文字，不自动下载图片。翻页复制 next_cursor，并保持原条件及 page_size 不变。
 4. `get_material({"library":"pose","material_id":"upper80v2_P002"})`：查唯一条目的完整描述、属性与每个图片变体的 view_id、名称、类型、链接、默认图和详情页。URL 不代表模型已经看到图片。
-5. `view_images({"items":[{"library":"pose","material_id":"upper80v2_P002","view_id":"side"}]})`：唯一返回图片内容块的工具。一项为单张预览，2–6项为单行拼图，每张图片下方显示完整永久图片 ID；可对同一素材传多个 view_id。默认 detail=preview 最长边768px，detail=high 单图最长边1600px。多项仍是缩略拼图，细节需要再单独查看。同时返回标准 image 图片内容块与文字 JSON / structuredContent.items：每项含 image_id、url（公网可访问的图片链接）、original_url（可用原图链接，否则 null）。单图和拼图均返回每张源图的链接，无需另查详情；拼图不持久保存，不生成合成图公网地址。自上传图片链接含签名，15分钟有效。返回实际选择及失败编号。
+5. `view_images({"items":[{"library":"pose","material_id":"upper80v2_P002","view_id":"side"}]})`：唯一返回图片内容块的工具。一项为单张预览，2–6项为单行拼图，每张图片下方显示素材名、系列/分类、视角和完整永久图片 ID；过长名称或属性会截断，可从文字 JSON / structuredContent.items 读取完整信息。可对同一素材传多个 view_id。默认 detail=preview 最长边768px，detail=high 单图最长边1600px。多项仍是缩略拼图，细节需要再单独查看。同时返回标准 image 图片内容块与文字 JSON / structuredContent.items：每项含 image_id、url（公网可访问的图片链接）、original_url（可用原图链接，否则 null）。单图和拼图均返回每张源图的链接，无需另查详情；拼图不持久保存，不生成合成图公网地址。自上传图片链接含签名，15分钟有效。返回实际选择及失败编号。
 
 所有工具的 schema 都说明参数来源和示例，不支持猜库或跨库搜索。库选择在每次请求中显式传入，不依赖服务端对话状态。已知用户说“姿势图”可直接选 pose；只有 P002 且无上下文时先确认素材库。
 
